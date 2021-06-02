@@ -24,6 +24,7 @@ struct Command {
 static struct Command commands[] = {
 	{ "help", "Display this list of commands", mon_help },
 	{ "kerninfo", "Display information about the kernel", mon_kerninfo },
+	{ "backtrace", "Print a stack backtrace for debugging porpises", mon_backtrace },
 };
 
 /***** Implementations of basic kernel monitor commands *****/
@@ -54,11 +55,51 @@ mon_kerninfo(int argc, char **argv, struct Trapframe *tf)
 	return 0;
 }
 
+#define BT_NUM_ARGS 5
 int
 mon_backtrace(int argc, char **argv, struct Trapframe *tf)
 {
-	// Your code here.
-	return 0;
+    int i;
+    uint32_t *ebp_ptr;
+    uintptr_t return_address;
+    struct Eipdebuginfo debug_info;
+    int status = 0;
+    uint32_t ebp = read_ebp();
+
+    cprintf("Stack backtrace:\n");
+    // quit once next ebp is 0
+    while (ebp != 0x0) {
+        ebp_ptr = (uint32_t*)ebp;
+        cprintf("  ebp %08x  ", ebp_ptr);
+        // grab the next ebp
+        ebp = *ebp_ptr++;
+        // return address
+        return_address = *ebp_ptr++;
+        cprintf("eip %08x  ", return_address);
+        // args
+        cprintf("args");
+        for (i = 0; i < BT_NUM_ARGS; ++i) {
+            cprintf(" %08x", *ebp_ptr++);
+        }
+        cprintf("\n");
+        // add debug info
+        cprintf("         ");
+        if (debuginfo_eip(return_address, &debug_info) == 0) {
+            cprintf("%s:%d: %.*s+%d",
+                    debug_info.eip_file,
+                    debug_info.eip_line,
+                    debug_info.eip_fn_namelen,
+                    debug_info.eip_fn_name,
+                    return_address - debug_info.eip_fn_addr);
+        }
+        else {
+            cprintf("<debuginfo_eip error>");
+            status = -1;
+        }
+        cprintf("\n");
+    }
+    cprintf("\n");
+	return status;
 }
 
 
