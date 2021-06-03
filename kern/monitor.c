@@ -55,7 +55,7 @@ mon_kerninfo(int argc, char **argv, struct Trapframe *tf)
 	return 0;
 }
 
-#define BT_NUM_ARGS 5
+#define BT_DEFAULT_NUM_ARGS 5
 int
 mon_backtrace(int argc, char **argv, struct Trapframe *tf)
 {
@@ -63,12 +63,22 @@ mon_backtrace(int argc, char **argv, struct Trapframe *tf)
     uint32_t *ebp_ptr;
     uintptr_t return_address;
     struct Eipdebuginfo debug_info;
-    int status = 0;
+    int debug_status;
+    int nargs;
     uint32_t ebp = read_ebp();
-
+    uintptr_t current_eip = (uintptr_t)mon_backtrace;
     cprintf("Stack backtrace:\n");
     // quit once next ebp is 0
     while (ebp != 0x0) {
+        // get debug info for current eip
+        debug_status = debuginfo_eip(current_eip, &debug_info);
+        if (debug_status == 0) {
+            nargs = debug_info.eip_fn_narg;
+        }
+        else {
+            nargs = BT_DEFAULT_NUM_ARGS;
+        }
+        // grab ebp as pointer
         ebp_ptr = (uint32_t*)ebp;
         cprintf("  ebp %08x  ", ebp_ptr);
         // grab the next ebp
@@ -78,13 +88,23 @@ mon_backtrace(int argc, char **argv, struct Trapframe *tf)
         cprintf("eip %08x  ", return_address);
         // args
         cprintf("args");
-        for (i = 0; i < BT_NUM_ARGS; ++i) {
-            cprintf(" %08x", *ebp_ptr++);
+        if (nargs == 0) {
+            cprintf(" (void)");
+        }
+        else {
+            for (i = 0; i < nargs; ++i) {
+                // this assumes all args are stored as 32 bit
+                cprintf(" %08x", *ebp_ptr++);
+            }
+        }
+        if (debug_status == 0) {
+            cprintf("  <%.*s>", debug_info.eip_fn_namelen, debug_info.eip_fn_name);
         }
         cprintf("\n");
-        // add debug info
+        // print debug info for return address
         cprintf("         ");
-        if (debuginfo_eip(return_address, &debug_info) == 0) {
+        debug_status = debuginfo_eip(return_address, &debug_info);
+        if (debug_status == 0) {
             cprintf("%s:%d: %.*s+%d",
                     debug_info.eip_file,
                     debug_info.eip_line,
@@ -94,12 +114,13 @@ mon_backtrace(int argc, char **argv, struct Trapframe *tf)
         }
         else {
             cprintf("<debuginfo_eip error>");
-            status = -1;
         }
         cprintf("\n");
+        // update eip to new function
+        current_eip = return_address;
     }
     cprintf("\n");
-	return status;
+	return 0;
 }
 
 
