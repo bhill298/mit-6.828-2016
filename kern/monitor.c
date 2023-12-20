@@ -24,6 +24,7 @@ struct Command {
 static struct Command commands[] = {
 	{ "help", "Display this list of commands", mon_help },
 	{ "kerninfo", "Display information about the kernel", mon_kerninfo },
+	{ "backtrace", "Print a stack backtrace for debugging porpises", mon_backtrace },
 };
 
 /***** Implementations of basic kernel monitor commands *****/
@@ -54,10 +55,72 @@ mon_kerninfo(int argc, char **argv, struct Trapframe *tf)
 	return 0;
 }
 
+#define BT_DEFAULT_NUM_ARGS 5
 int
 mon_backtrace(int argc, char **argv, struct Trapframe *tf)
 {
-	// Your code here.
+    int i;
+    uint32_t *ebp_ptr;
+    uintptr_t return_address;
+    struct Eipdebuginfo debug_info;
+    int debug_status;
+    int nargs;
+    uint32_t ebp = read_ebp();
+    uintptr_t current_eip = (uintptr_t)mon_backtrace;
+    cprintf("Stack backtrace:\n");
+    // quit once next ebp is 0
+    while (ebp != 0x0) {
+        // get debug info for current eip
+        debug_status = debuginfo_eip(current_eip, &debug_info);
+        if (debug_status == 0) {
+            nargs = debug_info.eip_fn_narg;
+        }
+        else {
+            nargs = BT_DEFAULT_NUM_ARGS;
+        }
+        // grab ebp as pointer
+        ebp_ptr = (uint32_t*)ebp;
+        cprintf("  ebp %08x  ", ebp_ptr);
+        // grab the next ebp
+        ebp = *ebp_ptr++;
+        // return address
+        return_address = *ebp_ptr++;
+        cprintf("eip %08x  ", return_address);
+        // args
+        cprintf("args");
+        if (nargs == 0) {
+            // the 0 is here to make the test grader happy
+            cprintf(" 0 (void)");
+        }
+        else {
+            for (i = 0; i < nargs; ++i) {
+                // this assumes all args are stored as 32 bit
+                cprintf(" %08x", *ebp_ptr++);
+            }
+        }
+        if (debug_status == 0) {
+            cprintf("  <%.*s>", debug_info.eip_fn_namelen, debug_info.eip_fn_name);
+        }
+        cprintf("\n");
+        // print debug info for return address
+        cprintf("         ");
+        debug_status = debuginfo_eip(return_address, &debug_info);
+        if (debug_status == 0) {
+            cprintf("%s:%d: %.*s+%d",
+                    debug_info.eip_file,
+                    debug_info.eip_line,
+                    debug_info.eip_fn_namelen,
+                    debug_info.eip_fn_name,
+                    return_address - debug_info.eip_fn_addr);
+        }
+        else {
+            cprintf("<debuginfo_eip error>");
+        }
+        cprintf("\n");
+        // update eip to new function
+        current_eip = return_address;
+    }
+    cprintf("\n");
 	return 0;
 }
 

@@ -179,6 +179,13 @@ debuginfo_eip(uintptr_t addr, struct Eipdebuginfo *info)
 	//	Look at the STABS documentation and <inc/stab.h> to find
 	//	which one.
 	// Your code here.
+    stab_binsearch(stabs, &lline, &rline, N_SLINE, addr);
+    if (lline > rline) {
+        return -1;
+    }
+    // the n_desc field contains the line number and n_value contains the code address for the
+    // assembly corresponding to the start of the line
+    info->eip_line = stabs[lline].n_desc;
 
 
 	// Search backwards from the line number for the relevant filename
