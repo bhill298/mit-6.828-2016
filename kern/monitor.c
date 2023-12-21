@@ -89,8 +89,7 @@ mon_backtrace(int argc, char **argv, struct Trapframe *tf)
         // args
         cprintf("args");
         if (nargs == 0) {
-            // the 0 is here to make the test grader happy
-            cprintf(" 0 (void)");
+            cprintf(" (void)");
         }
         else {
             for (i = 0; i < nargs; ++i) {
