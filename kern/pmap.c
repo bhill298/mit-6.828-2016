@@ -392,8 +392,25 @@ page_decref(struct PageInfo* pp)
 pte_t *
 pgdir_walk(pde_t *pgdir, const void *va, int create)
 {
+	pte_t *res = NULL;
+	size_t pgdir_offset = PDX(va);
+	pde_t pde = pgdir[pgdir_offset];
+	if (pde == 0) {
+		if (create) {
+			struct PageInfo *page = page_alloc(ALLOC_ZERO);
+			if (page) {
+				page->pp_ref++;
+				pde = page2pa(page) | PTE_P | PTE_W | PTE_U;
+				pgdir[pgdir_offset] = pde;
+			}
+		}
+	}
+	if (pde != 0) {
+		pte_t *pte = KADDR(PTE_ADDR(pde));
+		res = &pte[PTX(va)];
+	}
 	// Fill this function in
-	return NULL;
+	return res;
 }
 
 //
@@ -410,7 +427,20 @@ pgdir_walk(pde_t *pgdir, const void *va, int create)
 static void
 boot_map_region(pde_t *pgdir, uintptr_t va, size_t size, physaddr_t pa, int perm)
 {
-	// Fill this function in
+	// make sure everything is page aligned
+	va = ROUNDDOWN(va, PGSIZE);
+	pa = ROUNDDOWN(pa, PGSIZE);
+	uintptr_t va_i;
+	uintptr_t pa_i;
+	for (size_t i = 0; i < size; i += PGSIZE) {
+		va_i = va + i;
+		pa_i = pa + i;
+		pte_t *pte = pgdir_walk(pgdir, (void*)va_i, 1);
+		if (!pte) {
+			panic("boot_map_region failed to allocate pte for va 0x%x", va);
+		}
+		*pte = pa_i | perm | PTE_P;
+	}
 }
 
 //
@@ -441,7 +471,20 @@ boot_map_region(pde_t *pgdir, uintptr_t va, size_t size, physaddr_t pa, int perm
 int
 page_insert(pde_t *pgdir, struct PageInfo *pp, void *va, int perm)
 {
-	// Fill this function in
+	pte_t *pte;
+	pte = pgdir_walk(pgdir, va, 1);
+	if (!pte) {
+		return -E_NO_MEM;
+	}
+	// increment ref count since we're adding a pte to this page make sure we
+	// increment before we may remove; if this pp is getting reinserted, want
+	// to make sure the ref count doesn't go to zero and make get added to the
+	// free list
+	pp->pp_ref++;
+	if (*pte) {
+		page_remove(pgdir, va);
+	}
+	*pte = page2pa(pp) | perm | PTE_P;
 	return 0;
 }
 
@@ -459,8 +502,14 @@ page_insert(pde_t *pgdir, struct PageInfo *pp, void *va, int perm)
 struct PageInfo *
 page_lookup(pde_t *pgdir, void *va, pte_t **pte_store)
 {
-	// Fill this function in
-	return NULL;
+	pte_t *pte = pgdir_walk(pgdir, va, 0);
+	if (!pte) {
+		return NULL;
+	}
+	if (pte_store) {
+		*pte_store = pte;
+	}
+	return pa2page(PTE_ADDR(*pte));
 }
 
 //
@@ -481,7 +530,13 @@ page_lookup(pde_t *pgdir, void *va, pte_t **pte_store)
 void
 page_remove(pde_t *pgdir, void *va)
 {
-	// Fill this function in
+	pte_t *va_pte;
+	struct PageInfo *pp = page_lookup(pgdir, va, &va_pte);
+	if (pp) {
+		*va_pte = 0;
+		tlb_invalidate(pgdir, va);
+		page_decref(pp);
+	}
 }
 
 //
