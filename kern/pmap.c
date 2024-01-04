@@ -19,6 +19,8 @@ pde_t *kern_pgdir;		// Kernel's initial page directory
 struct PageInfo *pages;		// Physical page state array
 static struct PageInfo *page_free_list;	// Free list of physical pages
 
+extern char end[];
+
 
 // --------------------------------------------------------------
 // Detect machine's physical memory setup.
@@ -86,6 +88,7 @@ static void *
 boot_alloc(uint32_t n)
 {
 	static char *nextfree;	// virtual address of next byte of free memory
+	static char *maxaddr;
 	char *result;
 
 	// Initialize nextfree if this is the first time.
@@ -94,8 +97,9 @@ boot_alloc(uint32_t n)
 	// the first virtual address that the linker did *not* assign
 	// to any kernel code or global variables.
 	if (!nextfree) {
-		extern char end[];
 		nextfree = ROUNDUP((char *) end, PGSIZE);
+		// the max addr is kernel base+4MB, based on the entry page tables in entrypgdir.c
+		maxaddr = (char*)(KERNBASE + (4 * 1024 * 1024));
 	}
 
 	// Allocate a chunk large enough to hold 'n' bytes, then update
@@ -104,7 +108,24 @@ boot_alloc(uint32_t n)
 	//
 	// LAB 2: Your code here.
 
-	return NULL;
+	// allocate no memory and return the next free page
+	if (n == 0) {
+		return nextfree;
+	}
+	char *allocend = nextfree + ROUNDUP(n, PGSIZE);
+	// integer overflow
+	if (allocend <= nextfree) {
+		panic("boot_alloc allocation size too large; addition wrapped around\n");
+	}
+	// out of memory
+	if (allocend > maxaddr) {
+		panic("boot_alloc out of memory\n");
+	}
+	// otherwise, allocation succeeds
+	result = nextfree;
+	nextfree = allocend;
+
+	return result;
 }
 
 // Set up a two-level page table:
@@ -124,9 +145,6 @@ mem_init(void)
 
 	// Find out how much memory the machine has (npages & npages_basemem).
 	i386_detect_memory();
-
-	// Remove this line when you're ready to test this function.
-	panic("mem_init: This function is not finished\n");
 
 	//////////////////////////////////////////////////////////////////////
 	// create initial page directory.
@@ -148,7 +166,10 @@ mem_init(void)
 	// each physical page, there is a corresponding struct PageInfo in this
 	// array.  'npages' is the number of physical pages in memory.  Use memset
 	// to initialize all fields of each struct PageInfo to 0.
-	// Your code goes here:
+	pages = (struct PageInfo*)(boot_alloc(npages * sizeof(*pages)));
+	for (size_t i = 0; i < npages; i++) {
+		memset(&pages[i], 0, sizeof(*pages));
+	}
 
 
 	//////////////////////////////////////////////////////////////////////
@@ -177,6 +198,7 @@ mem_init(void)
 	//      (ie. perm = PTE_U | PTE_P)
 	//    - pages itself -- kernel RW, user NONE
 	// Your code goes here:
+	boot_map_region(kern_pgdir, UPAGES, sizeof(*pages) * npages, PADDR(pages), PTE_U);
 
 	//////////////////////////////////////////////////////////////////////
 	// Map the 'envs' array read-only by the user at linear address UENVS
@@ -197,6 +219,7 @@ mem_init(void)
 	//       overwrite memory.  Known as a "guard page".
 	//     Permissions: kernel RW, user NONE
 	// Your code goes here:
+	boot_map_region(kern_pgdir, KSTACKTOP - KSTKSIZE, KSTKSIZE, PADDR(bootstack), PTE_W);
 
 	//////////////////////////////////////////////////////////////////////
 	// Map all of physical memory at KERNBASE.
@@ -206,6 +229,8 @@ mem_init(void)
 	// we just set up the mapping anyway.
 	// Permissions: kernel RW, user NONE
 	// Your code goes here:
+	// note that for 32-bit values v + ~v == 0xffffffff == 2^32 - 1
+	boot_map_region(kern_pgdir, KERNBASE, (~KERNBASE) + 1, 0, PTE_W);
 
 	// Check that the initial page directory has been set up correctly.
 	check_kern_pgdir();
@@ -244,31 +269,55 @@ mem_init(void)
 // allocator functions below to allocate and deallocate physical
 // memory via the page_free_list.
 //
+// Note that check_page_free_list will move the lower addresses to the head of
+// the list, so these will be allocated first. The higher address are not
+// mapped yet and will fault on access.
 void
 page_init(void)
 {
 	// The example code here marks all physical pages as free.
 	// However this is not truly the case.  What memory is free?
+	// NB: DO NOT actually touch the physical memory corresponding to
+	// free pages!
 	//  1) Mark physical page 0 as in use.
 	//     This way we preserve the real-mode IDT and BIOS structures
 	//     in case we ever need them.  (Currently we don't, but...)
+	pages[0].pp_ref = 1;
 	//  2) The rest of base memory, [PGSIZE, npages_basemem * PGSIZE)
 	//     is free.
+	size_t i;
+	for (i = 1; i < npages_basemem; i++) {
+		pages[i].pp_ref = 0;
+		pages[i].pp_link = page_free_list;
+		page_free_list = &pages[i];
+	}
 	//  3) Then comes the IO hole [IOPHYSMEM, EXTPHYSMEM), which must
 	//     never be allocated.
+	// we can do this after the above since this comes after 640K, which is the size of base memory
+	for (i = PGNUM(IOPHYSMEM); i < PGNUM(EXTPHYSMEM); i++) {
+		pages[i].pp_ref = 1;
+	}
 	//  4) Then extended memory [EXTPHYSMEM, ...).
 	//     Some of it is in use, some is free. Where is the kernel
 	//     in physical memory?  Which pages are already in use for
 	//     page tables and other data structures?
-	//
-	// Change the code to reflect this.
-	// NB: DO NOT actually touch the physical memory corresponding to
-	// free pages!
-	size_t i;
-	for (i = 0; i < npages; i++) {
-		pages[i].pp_ref = 0;
-		pages[i].pp_link = page_free_list;
-		page_free_list = &pages[i];
+	// first, the kernel all the way to the end symbol is allocated
+	size_t kernel_end_index = PGNUM(PADDR(ROUNDUP((char *) end, PGSIZE)));
+	extern char entry[];
+	for (i = PGNUM(PADDR(ROUNDDOWN((char *) entry, PGSIZE))); i < kernel_end_index; i++) {
+		pages[i].pp_ref = 1;
+	}
+	// then the memory allocated by boot_alloc is marked as used
+	size_t boot_alloc_end_index = PGNUM(PADDR(boot_alloc(0)));
+	for (i = kernel_end_index; i < boot_alloc_end_index; i++) {
+		pages[i].pp_ref = 1;
+	}
+	// then the rest of the mem that hasn't been marked used is free
+	for (i = boot_alloc_end_index; i < npages; i++) {
+		if (pages[i].pp_ref == 0) {
+			pages[i].pp_link = page_free_list;
+			page_free_list = &pages[i];
+		}
 	}
 }
 
@@ -287,8 +336,27 @@ page_init(void)
 struct PageInfo *
 page_alloc(int alloc_flags)
 {
-	// Fill this function in
-	return 0;
+	// pull a physical page off the free list
+	struct PageInfo *res = page_free_list;
+	if (res == NULL) {
+		// out of free memory; return NULL
+		return NULL;
+	}
+	if (res->pp_ref != 0) {
+		panic("page_alloc: allocating a physical page with nonzero reference count of %d\n", res->pp_ref);
+	}
+	void *va = page2kva(res);
+	if (!page_lookup((pde_t*)ROUNDDOWN(KADDR(rcr3()), PGSIZE), va, NULL)) {
+		panic("page_alloc returned a page with no virtual address mapping\n");
+	}
+	// mark it as now used and update the free list head
+	page_free_list = res->pp_link;
+	res->pp_link = NULL;
+	// Explicitly do not increment the reference count. The caller has to do that.
+	if (alloc_flags & ALLOC_ZERO) {
+		memset(va, 0, PGSIZE);
+	}
+	return res;
 }
 
 //
@@ -298,9 +366,17 @@ page_alloc(int alloc_flags)
 void
 page_free(struct PageInfo *pp)
 {
-	// Fill this function in
 	// Hint: You may want to panic if pp->pp_ref is nonzero or
 	// pp->pp_link is not NULL.
+	if (pp->pp_ref != 0) {
+		panic("page_free: Trying to free a physical page with nonzero reference count of %d\n", pp->pp_link);
+	}
+	if (pp->pp_link != NULL) {
+		panic("page_free: Trying to free a physical page with non-null next free address\n");
+	}
+	// push it to the head of the free list
+	pp->pp_link = page_free_list;
+	page_free_list = pp;
 }
 
 //
@@ -339,8 +415,24 @@ page_decref(struct PageInfo* pp)
 pte_t *
 pgdir_walk(pde_t *pgdir, const void *va, int create)
 {
-	// Fill this function in
-	return NULL;
+	pte_t *res = NULL;
+	size_t pgdir_offset = PDX(va);
+	pde_t pde = pgdir[pgdir_offset];
+	if (pde == 0) {
+		if (create) {
+			struct PageInfo *page = page_alloc(ALLOC_ZERO);
+			if (page) {
+				page->pp_ref++;
+				pde = page2pa(page) | PTE_P | PTE_W | PTE_U;
+				pgdir[pgdir_offset] = pde;
+			}
+		}
+	}
+	if (pde != 0) {
+		pte_t *pte = KADDR(PTE_ADDR(pde));
+		res = &pte[PTX(va)];
+	}
+	return res;
 }
 
 //
@@ -357,7 +449,20 @@ pgdir_walk(pde_t *pgdir, const void *va, int create)
 static void
 boot_map_region(pde_t *pgdir, uintptr_t va, size_t size, physaddr_t pa, int perm)
 {
-	// Fill this function in
+	// make sure everything is page aligned
+	va = ROUNDDOWN(va, PGSIZE);
+	pa = ROUNDDOWN(pa, PGSIZE);
+	uintptr_t va_i;
+	uintptr_t pa_i;
+	for (size_t i = 0; i < size; i += PGSIZE) {
+		va_i = va + i;
+		pa_i = pa + i;
+		pte_t *pte = pgdir_walk(pgdir, (void*)va_i, 1);
+		if (!pte) {
+			panic("boot_map_region failed to allocate pte for va 0x%x", va);
+		}
+		*pte = pa_i | perm | PTE_P;
+	}
 }
 
 //
@@ -388,7 +493,20 @@ boot_map_region(pde_t *pgdir, uintptr_t va, size_t size, physaddr_t pa, int perm
 int
 page_insert(pde_t *pgdir, struct PageInfo *pp, void *va, int perm)
 {
-	// Fill this function in
+	pte_t *pte;
+	pte = pgdir_walk(pgdir, va, 1);
+	if (!pte) {
+		return -E_NO_MEM;
+	}
+	// increment ref count since we're adding a pte to this page make sure we
+	// increment before we may remove; if this pp is getting reinserted, want
+	// to make sure the ref count doesn't go to zero and make get added to the
+	// free list
+	pp->pp_ref++;
+	if (*pte) {
+		page_remove(pgdir, va);
+	}
+	*pte = page2pa(pp) | perm | PTE_P;
 	return 0;
 }
 
@@ -406,8 +524,14 @@ page_insert(pde_t *pgdir, struct PageInfo *pp, void *va, int perm)
 struct PageInfo *
 page_lookup(pde_t *pgdir, void *va, pte_t **pte_store)
 {
-	// Fill this function in
-	return NULL;
+	pte_t *pte = pgdir_walk(pgdir, va, 0);
+	if (!pte) {
+		return NULL;
+	}
+	if (pte_store) {
+		*pte_store = pte;
+	}
+	return pa2page(PTE_ADDR(*pte));
 }
 
 //
@@ -428,7 +552,13 @@ page_lookup(pde_t *pgdir, void *va, pte_t **pte_store)
 void
 page_remove(pde_t *pgdir, void *va)
 {
-	// Fill this function in
+	pte_t *va_pte;
+	struct PageInfo *pp = page_lookup(pgdir, va, &va_pte);
+	if (pp) {
+		*va_pte = 0;
+		tlb_invalidate(pgdir, va);
+		page_decref(pp);
+	}
 }
 
 //
