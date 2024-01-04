@@ -252,6 +252,9 @@ mem_init(void)
 // allocator functions below to allocate and deallocate physical
 // memory via the page_free_list.
 //
+// Note that check_page_free_list will move the lower addresses to the head of
+// the list, so these will be allocated first. The higher address are not
+// mapped yet and will fault on access.
 void
 page_init(void)
 {
@@ -292,8 +295,8 @@ page_init(void)
 	for (i = kernel_end_index; i < boot_alloc_end_index; i++) {
 		pages[i].pp_ref = 1;
 	}
-	// then the rest of EXTPHYSMEM that hasn't been marked used is free
-	for (i = PGNUM(EXTPHYSMEM); i < npages; i++) {
+	// then the rest of the mem that hasn't been marked used is free
+	for (i = boot_alloc_end_index; i < npages; i++) {
 		if (pages[i].pp_ref == 0) {
 			pages[i].pp_link = page_free_list;
 			page_free_list = &pages[i];
@@ -325,12 +328,16 @@ page_alloc(int alloc_flags)
 	if (res->pp_ref != 0) {
 		panic("page_alloc: allocating a physical page with nonzero reference count of %d\n", res->pp_ref);
 	}
+	void *va = page2kva(res);
+	if (!page_lookup((pde_t*)ROUNDDOWN(rcr3(), PGSIZE), va, NULL)) {
+		panic("page_alloc returned a page with no virtual address mapping\n");
+	}
 	// mark it as now used and update the free list head
 	page_free_list = res->pp_link;
 	res->pp_link = NULL;
 	// Explicitly do not increment the reference count. The caller has to do that.
 	if (alloc_flags & ALLOC_ZERO) {
-		memset(page2kva(res), 0, PGSIZE);
+		memset(va, 0, PGSIZE);
 	}
 	return res;
 }
@@ -342,7 +349,6 @@ page_alloc(int alloc_flags)
 void
 page_free(struct PageInfo *pp)
 {
-	// Fill this function in
 	// Hint: You may want to panic if pp->pp_ref is nonzero or
 	// pp->pp_link is not NULL.
 	if (pp->pp_ref != 0) {
@@ -409,7 +415,6 @@ pgdir_walk(pde_t *pgdir, const void *va, int create)
 		pte_t *pte = KADDR(PTE_ADDR(pde));
 		res = &pte[PTX(va)];
 	}
-	// Fill this function in
 	return res;
 }
 
