@@ -193,6 +193,7 @@ mem_init(void)
 	//      (ie. perm = PTE_U | PTE_P)
 	//    - pages itself -- kernel RW, user NONE
 	// Your code goes here:
+	boot_map_region(kern_pgdir, UPAGES, sizeof(*pages) * npages, PADDR(pages), PTE_U);
 
 	//////////////////////////////////////////////////////////////////////
 	// Use the physical memory that 'bootstack' refers to as the kernel
@@ -205,6 +206,7 @@ mem_init(void)
 	//       overwrite memory.  Known as a "guard page".
 	//     Permissions: kernel RW, user NONE
 	// Your code goes here:
+	boot_map_region(kern_pgdir, KSTACKTOP - KSTKSIZE, KSTKSIZE, PADDR(bootstack), PTE_W);
 
 	//////////////////////////////////////////////////////////////////////
 	// Map all of physical memory at KERNBASE.
@@ -214,6 +216,8 @@ mem_init(void)
 	// we just set up the mapping anyway.
 	// Permissions: kernel RW, user NONE
 	// Your code goes here:
+	// note that for 32-bit values v + ~v == 0xffffffff == 2^32 - 1
+	boot_map_region(kern_pgdir, KERNBASE, (~KERNBASE) + 1, 0, PTE_W);
 
 	// Check that the initial page directory has been set up correctly.
 	check_kern_pgdir();
@@ -329,7 +333,7 @@ page_alloc(int alloc_flags)
 		panic("page_alloc: allocating a physical page with nonzero reference count of %d\n", res->pp_ref);
 	}
 	void *va = page2kva(res);
-	if (!page_lookup((pde_t*)ROUNDDOWN(rcr3(), PGSIZE), va, NULL)) {
+	if (!page_lookup((pde_t*)ROUNDDOWN(KADDR(rcr3()), PGSIZE), va, NULL)) {
 		panic("page_alloc returned a page with no virtual address mapping\n");
 	}
 	// mark it as now used and update the free list head
