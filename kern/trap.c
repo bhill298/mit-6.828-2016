@@ -62,9 +62,19 @@ static const char *trapname(int trapno)
 void
 trap_init(void)
 {
-	extern struct Segdesc gdt[];
+	//extern struct Segdesc gdt[];
 
-	// LAB 3: Your code here.
+	// initialize the idt to point to each of the entries in trapentry.S (use SETGATE macro)
+	// SETGATE(gate, istrap, sel, off, dpl)
+	extern void *vectors[];
+	extern void *vector_syscall;
+	extern void *vector_default;
+	for (int i = 0; i < 32; i++) {
+		// TODO istrap=0 disables interrupts until next iret
+		SETGATE(idt[i], 0, GD_KT, vectors[i], 0);
+	}
+	SETGATE(idt[T_SYSCALL], 1, GD_KT, vector_syscall, 3);
+	SETGATE(idt[T_DEFAULT], 1, GD_KT, vector_default, 3);
 
 	// Per-CPU setup 
 	trap_init_percpu();
@@ -142,8 +152,14 @@ static void
 trap_dispatch(struct Trapframe *tf)
 {
 	// Handle processor exceptions.
-	// LAB 3: Your code here.
 
+	switch (tf->tf_trapno) {
+		case T_PGFLT:
+			page_fault_handler(tf);
+			break;
+		default:
+			break;
+	}
 	// Unexpected trap: The user process or the kernel has a bug.
 	print_trapframe(tf);
 	if (tf->tf_cs == GD_KT)
