@@ -71,7 +71,12 @@ trap_init(void)
 	extern void *vector_default;
 	for (int i = 0; i < 32; i++) {
 		// TODO istrap=0 disables interrupts until next iret
-		SETGATE(idt[i], 0, GD_KT, vectors[i], 0);
+		uint8_t dpl = 0;
+		if (i == T_BRKPT || i == T_DEBUG) {
+			// breakpoints need to work from usermode
+			dpl = 3;
+		}
+		SETGATE(idt[i], 0, GD_KT, vectors[i], dpl);
 	}
 	SETGATE(idt[T_SYSCALL], 1, GD_KT, vector_syscall, 3);
 	SETGATE(idt[T_DEFAULT], 1, GD_KT, vector_default, 3);
@@ -156,6 +161,9 @@ trap_dispatch(struct Trapframe *tf)
 	switch (tf->tf_trapno) {
 		case T_PGFLT:
 			page_fault_handler(tf);
+			break;
+		case T_BRKPT:
+			monitor(tf);
 			break;
 		default:
 			break;
