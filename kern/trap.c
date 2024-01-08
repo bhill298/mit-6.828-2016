@@ -69,9 +69,24 @@ static const char *trapname(int trapno)
 void
 trap_init(void)
 {
-	extern struct Segdesc gdt[];
+	//extern struct Segdesc gdt[];
 
-	// LAB 3: Your code here.
+	// initialize the idt to point to each of the entries in trapentry.S (use SETGATE macro)
+	// SETGATE(gate, istrap, sel, off, dpl)
+	extern void *vectors[];
+	extern void vector_syscall();
+	extern void vector_default();
+	for (int i = 0; i < 32; i++) {
+		// TODO istrap=0 disables interrupts until next iret
+		uint8_t dpl = 0;
+		if (i == T_BRKPT || i == T_DEBUG) {
+			// breakpoints need to work from usermode
+			dpl = 3;
+		}
+		SETGATE(idt[i], 0, GD_KT, vectors[i], dpl);
+	}
+	SETGATE(idt[T_SYSCALL], 1, GD_KT, vector_syscall, 3);
+	SETGATE(idt[T_DEFAULT], 1, GD_KT, vector_default, 3);
 
 	// Per-CPU setup 
 	trap_init_percpu();
@@ -163,7 +178,7 @@ print_regs(struct PushRegs *regs)
 	cprintf("  esi  0x%08x\n", regs->reg_esi);
 	cprintf("  ebp  0x%08x\n", regs->reg_ebp);
 	cprintf("  oesp 0x%08x\n", regs->reg_oesp);
-	cprintf("  ebx  0x%08x\n", regs->reg_ebx);
+cprintf("  ebx  0x%08x\n", regs->reg_ebx);
 	cprintf("  edx  0x%08x\n", regs->reg_edx);
 	cprintf("  ecx  0x%08x\n", regs->reg_ecx);
 	cprintf("  eax  0x%08x\n", regs->reg_eax);
@@ -173,7 +188,6 @@ static void
 trap_dispatch(struct Trapframe *tf)
 {
 	// Handle processor exceptions.
-	// LAB 3: Your code here.
 
 	// Handle spurious interrupts
 	// The hardware sometimes raises these because of noise on the
@@ -188,6 +202,23 @@ trap_dispatch(struct Trapframe *tf)
 	// interrupt using lapic_eoi() before calling the scheduler!
 	// LAB 4: Your code here.
 
+	switch (tf->tf_trapno) {
+		case T_PGFLT:
+			cprintf("Page fault!\n");
+			page_fault_handler(tf);
+			return;
+		case T_BRKPT:
+			monitor(tf);
+			return;
+		case T_SYSCALL:
+			tf->tf_regs.reg_eax = syscall(tf->tf_regs.reg_eax,
+					tf->tf_regs.reg_edx, tf->tf_regs.reg_ecx, tf->tf_regs.reg_ebx,
+					tf->tf_regs.reg_edi, tf->tf_regs.reg_esi);
+			env_pop_tf(tf);
+			return;
+		default:
+			break;
+	}
 	// Unexpected trap: The user process or the kernel has a bug.
 	print_trapframe(tf);
 	if (tf->tf_cs == GD_KT)
@@ -268,7 +299,9 @@ page_fault_handler(struct Trapframe *tf)
 
 	// Handle kernel-mode page faults.
 
-	// LAB 3: Your code here.
+	if ((tf->tf_cs & 3) == 0) {
+		panic("Kernel mode page fault at addr 0x%x\n", fault_va);
+	}
 
 	// We've already handled kernel-mode exceptions, so if we get here,
 	// the page fault happened in user mode.
