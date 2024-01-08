@@ -596,9 +596,35 @@ static uintptr_t user_mem_check_addr;
 int
 user_mem_check(struct Env *env, const void *va, size_t len, int perm)
 {
-	// LAB 3: Your code here.
-
+	pte_t *pte;
+	void *max_addr;
+	const void *cur_addr = va;
+	if (len == 0) {
+		return 0;
+	}
+	max_addr = ROUNDUP((void*)va + len, PGSIZE);
+	// adding wrapped around
+	if (max_addr < va) {
+		goto badaddr;
+	}
+	for (; cur_addr < max_addr; cur_addr += PGSIZE) {
+		// page in kernel area
+		if (cur_addr >= (void*)ULIM) {
+			goto badaddr;
+		}
+		// page not mapped
+		if (!page_lookup(env->env_pgdir, ROUNDDOWN((void*)cur_addr, PGSIZE), &pte)) {
+			goto badaddr;
+		}
+		// page has improper permissions
+		if ((*pte & (perm | PTE_P | PTE_U)) != (perm | PTE_P | PTE_U)) {
+			goto badaddr;
+		}
+	}
 	return 0;
+badaddr:
+	user_mem_check_addr = (uintptr_t)cur_addr;
+	return -E_FAULT;
 }
 
 //
