@@ -67,8 +67,8 @@ trap_init(void)
 	// initialize the idt to point to each of the entries in trapentry.S (use SETGATE macro)
 	// SETGATE(gate, istrap, sel, off, dpl)
 	extern void *vectors[];
-	extern void *vector_syscall;
-	extern void *vector_default;
+	extern void vector_syscall();
+	extern void vector_default();
 	for (int i = 0; i < 32; i++) {
 		// TODO istrap=0 disables interrupts until next iret
 		uint8_t dpl = 0;
@@ -160,11 +160,18 @@ trap_dispatch(struct Trapframe *tf)
 
 	switch (tf->tf_trapno) {
 		case T_PGFLT:
+			cprintf("Page fault!\n");
 			page_fault_handler(tf);
-			break;
+			return;
 		case T_BRKPT:
 			monitor(tf);
-			break;
+			return;
+		case T_SYSCALL:
+			tf->tf_regs.reg_eax = syscall(tf->tf_regs.reg_eax,
+					tf->tf_regs.reg_edx, tf->tf_regs.reg_ecx, tf->tf_regs.reg_ebx,
+					tf->tf_regs.reg_edi, tf->tf_regs.reg_esi);
+			env_pop_tf(tf);
+			return;
 		default:
 			break;
 	}
