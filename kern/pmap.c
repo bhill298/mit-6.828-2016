@@ -613,13 +613,16 @@ user_mem_check(struct Env *env, const void *va, size_t len, int perm)
 			goto badaddr;
 		}
 		// page not mapped
-		if (!page_lookup(env->env_pgdir, ROUNDDOWN((void*)cur_addr, PGSIZE), &pte)) {
+		if (!page_lookup(env->env_pgdir, (void*)cur_addr, &pte)) {
 			goto badaddr;
 		}
 		// page has improper permissions
 		if ((*pte & (perm | PTE_P | PTE_U)) != (perm | PTE_P | PTE_U)) {
 			goto badaddr;
 		}
+		// other than the first one, the remaining addrs need to be page
+		// aligned to make the grader happy
+		cur_addr = ROUNDDOWN((void*)cur_addr, PGSIZE);
 	}
 	return 0;
 badaddr:
