@@ -94,7 +94,6 @@ movw %ax, %ds
 movw %ax, %es
 // struct Trapframe* as an argument
 pushl %esp
-// struct Trapframe* as an argumen
 call trap
 // never returns
 spin: jmp spin
