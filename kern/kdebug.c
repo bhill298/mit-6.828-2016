@@ -143,6 +143,9 @@ debuginfo_eip(uintptr_t addr, struct Eipdebuginfo *info)
 		// Return -1 if it is not.  Hint: Call user_mem_check.
 		// LAB 3: Your code here.
 
+		if (user_mem_check(curenv, usd, sizeof(*usd), 0)) {
+			return -1;
+		}
 		stabs = usd->stabs;
 		stab_end = usd->stab_end;
 		stabstr = usd->stabstr;
@@ -150,6 +153,12 @@ debuginfo_eip(uintptr_t addr, struct Eipdebuginfo *info)
 
 		// Make sure the STABS and string table memory is valid.
 		// LAB 3: Your code here.
+		if (user_mem_check(curenv, stabs, ((void*)stab_end - (void*)stabs), 0)) {
+			return -1;
+		}
+		if (user_mem_check(curenv, stabs, ((void*)stabstr_end - (void*)stabstr), 0)) {
+			return -1;
+		}
 	}
 
 	// String table validity checks
