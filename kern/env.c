@@ -299,7 +299,6 @@ region_alloc(struct Env *e, void *va, size_t len)
 	//   'va' and 'len' values that are not page-aligned.
 	//   You should round va down, and round (va + len) up.
 	//   (Watch out for corner-cases!)
-	// TODO this is broken
 	if (len == 0) {
 		return;
 	}
@@ -591,7 +590,6 @@ env_run(struct Env *e)
 	e->env_status = ENV_RUNNING;
 	e->env_runs++;
 	lcr3(PADDR(e->env_pgdir));
-	// TODO this crashes (after iret Cannot access memory at address 0x800020)
 	env_pop_tf(&e->env_tf);
 }
 
