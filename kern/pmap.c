@@ -305,10 +305,9 @@ mem_init_mp(void)
 void
 page_init(void)
 {
-	// LAB 4:
 	// Change your code to mark the physical page at MPENTRY_PADDR
 	// as in use
-
+	pages[PGNUM(MPENTRY_PADDR)].pp_ref = 1;
 	// The example code here marks all physical pages as free.
 	// However this is not truly the case.  What memory is free?
 	// NB: DO NOT actually touch the physical memory corresponding to
@@ -320,10 +319,12 @@ page_init(void)
 	//  2) The rest of base memory, [PGSIZE, npages_basemem * PGSIZE)
 	//     is free.
 	size_t i;
-	for (i = 1; i < npages_basemem; i++) {
-		pages[i].pp_ref = 0;
-		pages[i].pp_link = page_free_list;
-		page_free_list = &pages[i];
+	for (i = 0; i < npages_basemem; i++) {
+		if (pages[i].pp_ref == 0) {
+			pages[i].pp_ref = 0;
+			pages[i].pp_link = page_free_list;
+			page_free_list = &pages[i];
+		}
 	}
 	//  3) Then comes the IO hole [IOPHYSMEM, EXTPHYSMEM), which must
 	//     never be allocated.
@@ -620,6 +621,12 @@ mmio_map_region(physaddr_t pa, size_t size)
 	// value will be preserved between calls to mmio_map_region
 	// (just like nextfree in boot_alloc).
 	static uintptr_t base = MMIOBASE;
+	size_t rounded_size = ROUNDUP(size, PGSIZE);
+	uintptr_t range_end = base + ROUNDUP(size, PGSIZE);
+	void *old_base = (void*)base;
+	if (range_end < base || range_end > MMIOLIM) {
+		panic("mmio_map_region: size overflowed\n");
+	}
 
 	// Reserve size bytes of virtual memory starting at base and
 	// map physical pages [pa,pa+size) to virtual addresses
@@ -637,9 +644,9 @@ mmio_map_region(physaddr_t pa, size_t size)
 	// okay to simply panic if this happens).
 	//
 	// Hint: The staff solution uses boot_map_region.
-	//
-	// Your code here:
-	panic("mmio_map_region not implemented");
+	boot_map_region(kern_pgdir, base, rounded_size, pa, PTE_PCD | PTE_PWT | PTE_W);
+	base += rounded_size;
+	return old_base;
 }
 
 static uintptr_t user_mem_check_addr;
