@@ -211,7 +211,8 @@ trap_dispatch(struct Trapframe *tf)
 			tf->tf_regs.reg_eax = syscall(tf->tf_regs.reg_eax,
 					tf->tf_regs.reg_edx, tf->tf_regs.reg_ecx, tf->tf_regs.reg_ebx,
 					tf->tf_regs.reg_edi, tf->tf_regs.reg_esi);
-			env_pop_tf(tf);
+			// this needs to be env_run not env_pop_tf, otherwise we won't release the lock
+			env_run(curenv);
 			return;
 		default:
 			break;
@@ -251,7 +252,7 @@ trap(struct Trapframe *tf)
 		// Trapped from user mode.
 		// Acquire the big kernel lock before doing any
 		// serious kernel work.
-		// LAB 4: Your code here.
+		lock_kernel();
 		assert(curenv);
 
 		// Garbage collect if current enviroment is a zombie
