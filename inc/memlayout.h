@@ -96,6 +96,7 @@
 #define KSTACKTOP	KERNBASE
 #define KSTKSIZE	(8*PGSIZE)   		// size of a kernel stack
 #define KSTKGAP		(8*PGSIZE)   		// size of a kernel stack guard
+#define CPU_STACK(n) ((uintptr_t)(KSTACKTOP - ((n) * (KSTKSIZE + KSTKGAP)) - KSTKSIZE))
 
 // Memory-mapped IO.
 #define MMIOLIM		(KSTACKTOP - PTSIZE)

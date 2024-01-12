@@ -221,7 +221,8 @@ mem_init(void)
 	//       overwrite memory.  Known as a "guard page".
 	//     Permissions: kernel RW, user NONE
 	// Your code goes here:
-	boot_map_region(kern_pgdir, KSTACKTOP - KSTKSIZE, KSTKSIZE, PADDR(bootstack), PTE_W);
+	// no longer needed since this is now done in mem_init_mp (techincally we could reclaim this memory later...)
+	//boot_map_region(kern_pgdir, KSTACKTOP - KSTKSIZE, KSTKSIZE, PADDR(bootstack), PTE_W);
 
 	//////////////////////////////////////////////////////////////////////
 	// Map all of physical memory at KERNBASE.
@@ -282,9 +283,16 @@ mem_init_mp(void)
 	//             it will fault rather than overwrite another CPU's stack.
 	//             Known as a "guard page".
 	//     Permissions: kernel RW, user NONE
-	//
-	// LAB 4: Your code here:
 
+	// this is in early boot, so ncpu isn't available yet
+	if ((KSTKSIZE + KSTKGAP) * NCPU > PTSIZE) {
+		panic("Not enough stack space for %d CPUs\n", NCPU);
+	}
+	for (int i = 0; i < NCPU; i++) {
+		physaddr_t stack_bot_pa = PADDR(percpu_kstacks[i]);
+		// The top of CPU0's stack starts at KSTACKTOP, with a gap of KSTKSIZE + KSTKGAP to the next one
+		boot_map_region(kern_pgdir, CPU_STACK(i), KSTKSIZE, stack_bot_pa, PTE_W);
+	}
 }
 
 // --------------------------------------------------------------
@@ -488,7 +496,7 @@ boot_map_region(pde_t *pgdir, uintptr_t va, size_t size, physaddr_t pa, int perm
 	va = ROUNDDOWN(va, PGSIZE);
 	pa = ROUNDDOWN(pa, PGSIZE);
 	uintptr_t va_i;
-	uintptr_t pa_i;
+	physaddr_t pa_i;
 	for (size_t i = 0; i < size; i += PGSIZE) {
 		va_i = va + i;
 		pa_i = pa + i;
