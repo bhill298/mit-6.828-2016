@@ -11,7 +11,9 @@ void sched_halt(void);
 void
 sched_yield(void)
 {
-	struct Env *idle;
+	struct Env *idle = thiscpu->cpu_env;
+	struct Env *next = NULL;
+	int start;
 
 	// Implement simple round-robin scheduling.
 	//
@@ -28,7 +30,25 @@ sched_yield(void)
 	// no runnable environments, simply drop through to the code
 	// below to halt the cpu.
 
-	// LAB 4: Your code here.
+	start = idle == NULL ? 0 : ENVX(idle->env_id) + 1;
+	for (int i = start; i != start - 1; i++) {
+		if (i == NENV) {
+			i = 0;
+		}
+		assert(i < NENV);
+		if (envs[i].env_status == ENV_RUNNABLE) {
+			next = &envs[i];
+			break;
+		}
+	}
+	if (!next && idle && idle->env_status == ENV_RUNNING) {
+		next = idle;
+	}
+	if (next) {
+		// run the environment (does not return)
+		assert(next->env_status != ENV_RUNNING || next->env_cpunum == cpunum());
+		env_run(next);
+	}
 
 	// sched_halt never returns
 	sched_halt();
