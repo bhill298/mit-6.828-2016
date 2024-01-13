@@ -201,7 +201,6 @@ trap_dispatch(struct Trapframe *tf)
 
 	switch (tf->tf_trapno) {
 		case T_PGFLT:
-			cprintf("Page fault!\n");
 			page_fault_handler(tf);
 			return;
 		case T_BRKPT:
@@ -332,7 +331,32 @@ page_fault_handler(struct Trapframe *tf)
 	//   To change what the user environment runs, modify 'curenv->env_tf'
 	//   (the 'tf' variable points at 'curenv->env_tf').
 
-	// LAB 4: Your code here.
+	if (curenv->env_pgfault_upcall) {
+		// set this up so the callback can return to where the exception occured
+		struct UTrapframe utf;
+		utf.utf_fault_va = fault_va;
+		utf.utf_err = tf->tf_err;
+		utf.utf_regs = tf->tf_regs;
+		utf.utf_eip = tf->tf_eip;
+		utf.utf_eflags = tf->tf_eflags;
+		utf.utf_esp = tf->tf_esp;
+		// already on the user exception stack, so no need to switch to it
+		if (tf->tf_esp >= USTACKTOP - PGSIZE && tf->tf_esp < UXSTACKTOP) {
+			// need to reserve this in order to return after the callback
+			// the original eip addr has to be written just above the original
+			// stack to ret back to the initial state
+			// in the recursive case, the UTrapframe and the ret would overlap
+			// and we don't want to overwrite the env of UTrapframe
+			tf->tf_esp -= 4;
+		}
+		else {
+			// don't need to reserve space in this case
+			tf->tf_esp = UXSTACKTOP;
+		}
+		USER_STACK_PUSH(curenv, utf);
+		tf->tf_eip = (uintptr_t)curenv->env_pgfault_upcall;
+		env_run(curenv);
+	}
 
 	// Destroy the environment that caused the fault.
 	cprintf("[%08x] user fault va %08x ip %08x\n",
