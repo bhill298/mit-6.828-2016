@@ -33,10 +33,12 @@
 .globl _pgfault_upcall
 _pgfault_upcall:
 	// Call the C page fault handler.
-	pushl %esp			// function argument: pointer to UTF
+	// function argument: pointer to UTF
+	pushl %esp
 	movl _pgfault_handler, %eax
 	call *%eax
-	addl $4, %esp			// pop function argument
+	// pop function argument
+	addl $4, %esp
 	
 	// Now the C page fault handler has returned and you must return
 	// to the trap time state.
@@ -65,18 +67,34 @@ _pgfault_upcall:
 	// ways as registers become unavailable as scratch space.
 	//
 	// LAB 4: Your code here.
+	// pop utf_fault_va, utf_err
+	addl $8, %esp
+	// save eax=faulting eip (offset pointing at PushRegs=size 32)
+	movl 32(%esp), %eax
+	// save ebx=faulting esp (offset after pushregs + eip + eflags)
+	movl 40(%esp), %ebx
+	// adjust the stack for when it's popped later
+	// can't do this later because it modifies eflags
+	// needs to point to the proper ret address that we write below
+	subl $4, %ebx
+	movl %ebx, 40(%esp)
+	// save eip for the eventual ret (in scratch space for recursive case)
+	movl %eax, (%ebx)
 
 	// Restore the trap-time registers.  After you do this, you
 	// can no longer modify any general-purpose registers.
-	// LAB 4: Your code here.
+	popal
+	// pop eip, already copied
+	addl $4, %esp
 
 	// Restore eflags from the stack.  After you do this, you can
 	// no longer use arithmetic operations or anything else that
 	// modifies eflags.
-	// LAB 4: Your code here.
+	popf
 
 	// Switch back to the adjusted trap-time stack.
-	// LAB 4: Your code here.
+	// pop trap time esp into %esp
+	pop %esp
 
 	// Return to re-execute the instruction that faulted.
-	// LAB 4: Your code here.
+	ret

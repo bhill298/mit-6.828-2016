@@ -86,6 +86,10 @@ struct UTrapframe {
 	uintptr_t utf_esp;
 } __attribute__((packed));
 
+// move the env stack pointer down, assert the memory is valid and wriable, then write the memory
+// var has to be properly typed
+#define USER_STACK_PUSH(env, val) {(env)->env_tf.tf_esp-=sizeof(val); user_mem_assert(env, (void*)(env)->env_tf.tf_esp, sizeof(val), PTE_W); *(typeof(val)*)((env)->env_tf.tf_esp) = val;}
+
 #endif /* !__ASSEMBLER__ */
 
 #endif /* !JOS_INC_TRAP_H */
