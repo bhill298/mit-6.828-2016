@@ -22,9 +22,34 @@
 int32_t
 ipc_recv(envid_t *from_env_store, void *pg, int *perm_store)
 {
-	// LAB 4: Your code here.
-	panic("ipc_recv not implemented");
-	return 0;
+    int r;
+    envid_t env_from = 0;
+    int perm = 0;
+    int32_t value;
+
+    if (!pg) {
+        pg == (void*)UTOP;
+    }
+    r = sys_ipc_recv(pg);
+    if (r) {
+        // error
+        env_from = 0;
+        perm = 0;
+        value = r;
+        cprintf("ipc_recv error\n");
+    }
+    else {
+        env_from = thisenv->env_ipc_from;
+        perm = thisenv->env_ipc_perm;
+        value = thisenv->env_ipc_value;
+    }
+    if (from_env_store) {
+        *from_env_store = env_from;
+    }
+    if (perm_store) {
+        *perm_store = perm;
+    }
+	return value;
 }
 
 // Send 'val' (and 'pg' with 'perm', if 'pg' is nonnull) to 'toenv'.
@@ -38,8 +63,19 @@ ipc_recv(envid_t *from_env_store, void *pg, int *perm_store)
 void
 ipc_send(envid_t to_env, uint32_t val, void *pg, int perm)
 {
-	// LAB 4: Your code here.
-	panic("ipc_send not implemented");
+    int r;
+    if (!pg) {
+        pg == (void*)UTOP;
+    }
+    do {
+        r = sys_ipc_try_send(to_env, val, pg, perm);
+        if (r == -E_IPC_NOT_RECV) {
+            sys_yield();
+        }
+        else if (r) {
+            panic("ipc_send error\n");
+        }
+    } while(r);
 }
 
 // Find the first environment of the given type.  We'll use this to

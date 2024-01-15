@@ -170,7 +170,7 @@ sys_page_alloc(envid_t envid, void *va, int perm)
 
 	struct Env *env;
 	struct PageInfo *pp;
-	if ((uintptr_t)va >= UTOP || ROUNDDOWN(va, PGSIZE) != va) {
+	if ((uintptr_t)va >= UTOP || !PAGE_ALIGNED(va)) {
 		return -E_INVAL;
 	}
 	if (perm & ~(PTE_SYSCALL)) {
@@ -221,10 +221,10 @@ sys_page_map(envid_t srcenvid, void *srcva,
 	struct PageInfo *pp;
 	pte_t *srcpte;
 
-	if ((uintptr_t)srcva >= UTOP || ROUNDDOWN(srcva, PGSIZE) != srcva) {
+	if ((uintptr_t)srcva >= UTOP || !PAGE_ALIGNED(srcva)) {
 		return -E_INVAL;
 	}
-	if ((uintptr_t)dstva >= UTOP || ROUNDDOWN(dstva, PGSIZE) != dstva) {
+	if ((uintptr_t)dstva >= UTOP || !PAGE_ALIGNED(dstva)) {
 		return -E_INVAL;
 	}
 	if (perm & ~(PTE_SYSCALL)) {
@@ -262,7 +262,7 @@ sys_page_unmap(envid_t envid, void *va)
 	// Hint: This function is a wrapper around page_remove().
 	struct Env *env;
 
-	if ((uintptr_t)va >= UTOP || ROUNDDOWN(va, PGSIZE) != va) {
+	if ((uintptr_t)va >= UTOP || !PAGE_ALIGNED(va)) {
 		return -E_INVAL;
 	}
 	if (envid2env(envid, &env, 1)) {
@@ -316,8 +316,47 @@ sys_page_unmap(envid_t envid, void *va)
 static int
 sys_ipc_try_send(envid_t envid, uint32_t value, void *srcva, unsigned perm)
 {
-	// LAB 4: Your code here.
-	panic("sys_ipc_try_send not implemented");
+	struct Env *dstenv;
+	struct PageInfo *pp;
+	pte_t *pte;
+	// don't need to check permissions since this doesn't need to be a child
+	if (envid2env(envid, &dstenv, 0)) {
+		return -E_BAD_ENV;
+	}
+	if (!dstenv->env_ipc_recving) {
+		return -E_IPC_NOT_RECV;
+	}
+	assert(dstenv->env_status == ENV_NOT_RUNNABLE);
+	dstenv->env_ipc_perm = 0;
+	if ((uintptr_t)srcva < UTOP) {
+		if (!PAGE_ALIGNED(srcva)) {
+			return -E_INVAL;
+		}
+		if (perm & ~(PTE_SYSCALL)) {
+			return -E_INVAL;
+		}
+		pp = page_lookup(curenv->env_pgdir, srcva, &pte);
+		if (!pp) {
+			return -E_INVAL;
+		}
+		// want to map write in dst, but not write for us
+		if ((perm & PTE_W) && !(*pte & PTE_W)) {
+			return -E_INVAL;
+		}
+		// notably, trying to send when the target isn't waiting on an address
+		// isn't an error, but the transfer doesn't happen
+		if ((uintptr_t)dstenv->env_ipc_dstva < UTOP) {
+			if (page_insert(dstenv->env_pgdir, pp, dstenv->env_ipc_dstva, perm)) {
+				return -E_NO_MEM;
+			}
+			dstenv->env_ipc_perm = perm;
+		}
+	}
+	dstenv->env_ipc_from = curenv->env_id;
+	dstenv->env_ipc_value = value;
+	dstenv->env_status = ENV_RUNNABLE;
+	dstenv->env_ipc_recving = false;
+	return 0;
 }
 
 // Block until a value is ready.  Record that you want to receive
@@ -334,8 +373,21 @@ sys_ipc_try_send(envid_t envid, uint32_t value, void *srcva, unsigned perm)
 static int
 sys_ipc_recv(void *dstva)
 {
-	// LAB 4: Your code here.
-	panic("sys_ipc_recv not implemented");
+	if ((uintptr_t)dstva < UTOP) {
+		if (!PAGE_ALIGNED(dstva)) {
+			return -E_INVAL;
+		}
+		curenv->env_ipc_dstva = dstva;
+	}
+	else {
+		curenv->env_ipc_dstva = (void*)UTOP;
+	}
+	curenv->env_ipc_recving = true;
+	// return success (0) on finish
+	curenv->env_tf.tf_regs.reg_eax = 0;
+	curenv->env_status = ENV_NOT_RUNNABLE;
+	// never returns
+	sched_yield();
 	return 0;
 }
 
@@ -371,6 +423,10 @@ syscall(uint32_t syscallno, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t a4, 
 			return sys_page_unmap(a1, (void*)a2);
 		case SYS_env_set_pgfault_upcall:
 			return sys_env_set_pgfault_upcall(a1, (void*)a2);
+		case SYS_ipc_recv:
+			return sys_ipc_recv((void*)a1);
+		case SYS_ipc_try_send:
+			return sys_ipc_try_send(a1, a2, (void*)a3, a4);
 		default:
 			return -E_INVAL;
 	}
