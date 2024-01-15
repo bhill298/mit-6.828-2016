@@ -543,8 +543,8 @@ page_insert(pde_t *pgdir, struct PageInfo *pp, void *va, int perm)
 	}
 	// increment ref count since we're adding a pte to this page make sure we
 	// increment before we may remove; if this pp is getting reinserted, want
-	// to make sure the ref count doesn't go to zero and make get added to the
-	// free list
+	// to make sure the ref count doesn't go to zero and make it get added to
+	// the free list
 	pp->pp_ref++;
 	if (*pte) {
 		page_remove(pgdir, va);
