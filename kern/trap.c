@@ -213,6 +213,9 @@ trap_dispatch(struct Trapframe *tf)
 			// this needs to be env_run not env_pop_tf, otherwise we won't release the lock
 			env_run(curenv);
 			return;
+		// TODO handle kbd properly (just pass through for now)
+		case IRQ_OFFSET + IRQ_KBD:
+			cprintf("Ignoring kbd interrupt\n");
 		case IRQ_OFFSET + IRQ_TIMER:
 			// acknowledge interrupt so other interrupts can be processed; they
 			// will be held pending until this point
