@@ -14,6 +14,7 @@ sched_yield(void)
 	struct Env *idle = thiscpu->cpu_env;
 	struct Env *next = NULL;
 	int start;
+	int i;
 
 	// Implement simple round-robin scheduling.
 	//
@@ -30,17 +31,19 @@ sched_yield(void)
 	// no runnable environments, simply drop through to the code
 	// below to halt the cpu.
 
-	start = idle == NULL ? 0 : ENVX(idle->env_id) + 1;
-	for (int i = start; i != start - 1; i++) {
-		if (i == NENV) {
-			i = 0;
-		}
-		assert(i < NENV);
+	// start at either 0 or the env id after the current env
+	i = start = idle == NULL ? 0 : (ENVX(idle->env_id) + 1) % NENV;
+	do {
+		assert(i >= 0 && i < NENV);
 		if (envs[i].env_status == ENV_RUNNABLE) {
 			next = &envs[i];
 			break;
 		}
-	}
+		// increment by 1 looping back to 0, stop when we end up at the start
+		i = (i + 1) % NENV;
+	} while(i != start);
+	// if we didn't find a valid target, and the current environment is
+	// running, schedule that one
 	if (!next && idle && idle->env_status == ENV_RUNNING) {
 		next = idle;
 	}

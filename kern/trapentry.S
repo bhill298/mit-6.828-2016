@@ -78,6 +78,23 @@ TRAPHANDLER_NOEC(vector30, 30)
 TRAPHANDLER_NOEC(vector31, 31)
 TRAPHANDLER_NOEC(vector_syscall, T_SYSCALL)
 TRAPHANDLER_NOEC(vector_default, T_DEFAULT)
+// no error codes for external interrupts; numbered 0-15
+TRAPHANDLER_NOEC(irq0, IRQ_OFFSET+0)
+TRAPHANDLER_NOEC(irq1, IRQ_OFFSET+1)
+TRAPHANDLER_NOEC(irq2, IRQ_OFFSET+2)
+TRAPHANDLER_NOEC(irq3, IRQ_OFFSET+3)
+TRAPHANDLER_NOEC(irq4, IRQ_OFFSET+4)
+TRAPHANDLER_NOEC(irq5, IRQ_OFFSET+5)
+TRAPHANDLER_NOEC(irq6, IRQ_OFFSET+6)
+TRAPHANDLER_NOEC(irq7, IRQ_OFFSET+7)
+TRAPHANDLER_NOEC(irq8, IRQ_OFFSET+8)
+TRAPHANDLER_NOEC(irq9, IRQ_OFFSET+9)
+TRAPHANDLER_NOEC(irq10, IRQ_OFFSET+10)
+TRAPHANDLER_NOEC(irq11, IRQ_OFFSET+11)
+TRAPHANDLER_NOEC(irq12, IRQ_OFFSET+12)
+TRAPHANDLER_NOEC(irq13, IRQ_OFFSET+13)
+TRAPHANDLER_NOEC(irq14, IRQ_OFFSET+14)
+TRAPHANDLER_NOEC(irq15, IRQ_OFFSET+15)
 
 .globl _alltraps
 _alltraps:
@@ -133,3 +150,22 @@ vectors:
 .long vector29
 .long vector30
 .long vector31
+
+.globl irqs
+irqs:
+.long irq0
+.long irq1
+.long irq2
+.long irq3
+.long irq4
+.long irq4
+.long irq6
+.long irq7
+.long irq8
+.long irq9
+.long irq10
+.long irq11
+.long irq12
+.long irq13
+.long irq14
+.long irq15
