@@ -341,7 +341,7 @@ page_fault_handler(struct Trapframe *tf)
 		utf.utf_eflags = tf->tf_eflags;
 		utf.utf_esp = tf->tf_esp;
 		// already on the user exception stack, so no need to switch to it
-		if (tf->tf_esp >= USTACKTOP - PGSIZE && tf->tf_esp < UXSTACKTOP) {
+		if (tf->tf_esp >= UXSTACKTOP - PGSIZE && tf->tf_esp < UXSTACKTOP) {
 			// need to reserve this in order to return after the callback
 			// the original eip addr has to be written just above the original
 			// stack to ret back to the initial state

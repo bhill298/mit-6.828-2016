@@ -39,6 +39,14 @@
 #define IRQ_IDE         14
 #define IRQ_ERROR       19
 
+// Page Fault (#14) error bits
+// 1 == page-level protection violation, 0 == non-present page
+#define PF_ERR_P  0x1
+// 1 == write, 0 == read
+#define PF_ERR_WR 0x2
+// 1 == usermode, 0 == kernel mode
+#define PF_ERR_US 0x4
+
 #ifndef __ASSEMBLER__
 
 #include <inc/types.h>

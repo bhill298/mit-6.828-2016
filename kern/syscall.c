@@ -173,7 +173,7 @@ sys_page_alloc(envid_t envid, void *va, int perm)
 	if ((uintptr_t)va >= UTOP || ROUNDDOWN(va, PGSIZE) != va) {
 		return -E_INVAL;
 	}
-	if (perm & ~(PTE_U | PTE_P | PTE_AVAIL | PTE_W)) {
+	if (perm & ~(PTE_SYSCALL)) {
 		return -E_INVAL;
 	}
 	if (envid2env(envid, &env, 1)) {
@@ -227,7 +227,7 @@ sys_page_map(envid_t srcenvid, void *srcva,
 	if ((uintptr_t)dstva >= UTOP || ROUNDDOWN(dstva, PGSIZE) != dstva) {
 		return -E_INVAL;
 	}
-	if (perm & ~(PTE_U | PTE_P | PTE_AVAIL | PTE_W)) {
+	if (perm & ~(PTE_SYSCALL)) {
 		return -E_INVAL;
 	}
 	if (envid2env(srcenvid, &srcenv, 1)) {
