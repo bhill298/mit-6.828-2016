@@ -72,6 +72,7 @@ trap_init(void)
 	// initialize the idt to point to each of the entries in trapentry.S (use SETGATE macro)
 	// SETGATE(gate, istrap, sel, off, dpl)
 	extern void *vectors[];
+	extern void *irqs[];
 	extern void vector_syscall();
 	extern void vector_default();
 	for (int i = 0; i < 32; i++) {
@@ -83,8 +84,11 @@ trap_init(void)
 		}
 		SETGATE(idt[i], 0, GD_KT, vectors[i], dpl);
 	}
-	SETGATE(idt[T_SYSCALL], 1, GD_KT, vector_syscall, 3);
-	SETGATE(idt[T_DEFAULT], 1, GD_KT, vector_default, 3);
+	for (int i = 0; i < IRQ_COUNT; i++) {
+		SETGATE(idt[IRQ_OFFSET + i], 0, GD_KT, irqs[i], 0);
+	}
+	SETGATE(idt[T_SYSCALL], 0, GD_KT, vector_syscall, 3);
+	SETGATE(idt[T_DEFAULT], 0, GD_KT, vector_default, 3);
 
 	// Per-CPU setup 
 	trap_init_percpu();
@@ -195,10 +199,6 @@ trap_dispatch(struct Trapframe *tf)
 		return;
 	}
 
-	// Handle clock interrupts. Don't forget to acknowledge the
-	// interrupt using lapic_eoi() before calling the scheduler!
-	// LAB 4: Your code here.
-
 	switch (tf->tf_trapno) {
 		case T_PGFLT:
 			page_fault_handler(tf);
@@ -212,6 +212,12 @@ trap_dispatch(struct Trapframe *tf)
 					tf->tf_regs.reg_edi, tf->tf_regs.reg_esi);
 			// this needs to be env_run not env_pop_tf, otherwise we won't release the lock
 			env_run(curenv);
+			return;
+		case IRQ_OFFSET + IRQ_TIMER:
+			// acknowledge interrupt so other interrupts can be processed; they
+			// will be held pending until this point
+			lapic_eoi();
+			sched_yield();
 			return;
 		default:
 			break;
