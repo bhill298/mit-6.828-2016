@@ -575,11 +575,10 @@ env_run(struct Env *e)
 			case ENV_RUNNABLE:
 				panic("env_run: Running environment state is ENV_RUNNABLE\n");
 				break;
+			case ENV_NOT_RUNNABLE:
+				break;
 			case ENV_RUNNING:
 				curenv->env_status = ENV_RUNNABLE;
-				break;
-			case ENV_NOT_RUNNABLE:
-				panic("env_run: Running environment state is ENV_NOT_RUNNABLE\n");
 				break;
 			default:
 				panic("env_run: Unandled env status %d\n", curenv->env_status);
