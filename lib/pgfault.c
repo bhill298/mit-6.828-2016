@@ -28,8 +28,13 @@ set_pgfault_handler(void (*handler)(struct UTrapframe *utf))
 
 	if (_pgfault_handler == 0) {
 		// First time through!
-		// LAB 4: Your code here.
-		panic("set_pgfault_handler not implemented");
+		envid_t envid = sys_getenvid();
+		if (sys_page_alloc(envid, (void*)(UXSTACKTOP - PGSIZE), PTE_W)) {
+			panic("Failed to allocate user exception stack\n");
+		}
+		if (sys_env_set_pgfault_upcall(envid, _pgfault_upcall)) {
+			panic("Failed to set user pgfault handler\n");
+		}
 	}
 
 	// Save handler pointer for assembly to call.

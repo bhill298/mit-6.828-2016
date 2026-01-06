@@ -83,7 +83,7 @@ PERL	:= perl
 # Compiler flags
 # -fno-builtin is required to avoid refs to undefined functions in the kernel.
 # Only optimize to -O1 to discourage inlining, which complicates backtraces.
-CFLAGS := $(CFLAGS) $(DEFS) $(LABDEFS) -O1 -fno-builtin -I$(TOP) -MD
+CFLAGS := $(CFLAGS) $(DEFS) $(LABDEFS) -O1 -fno-pic -fno-builtin -I$(TOP) -MD
 CFLAGS += -fno-omit-frame-pointer
 CFLAGS += -std=gnu99
 CFLAGS += -static
@@ -107,7 +107,7 @@ GCC_LIB := $(shell $(CC) $(CFLAGS) -print-libgcc-file-name)
 OBJDIRS :=
 
 # Make sure that 'all' is the first target
-all: warn
+all:
 
 # Eliminate default suffix rules
 .SUFFIXES:
@@ -302,14 +302,6 @@ myapi.key:
 		false; \
 	fi;
 
-warn:
-	@echo; \
-	echo "[31m******* WARNING *********"; \
-	echo "this is the 2016 6.828 lab"; \
-	echo "******* WARNING ********* [39m"; \
-	echo; \
-	false;
-
 #handin-prep:
 #	@./handin-prep
 
@@ -344,5 +336,4 @@ always:
 	@:
 
 .PHONY: all always \
-	handin git-handin tarball tarball-pref clean realclean distclean grade handin-prep handin-check \
-	warn
+	handin git-handin tarball tarball-pref clean realclean distclean grade handin-prep handin-check

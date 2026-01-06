@@ -118,7 +118,17 @@ void
 env_init(void)
 {
 	// Set up envs array
-	// LAB 3: Your code here.
+	env_free_list = &envs[0];
+	for (size_t i = 0; i < NENV; i++) {
+		envs[i].env_status = ENV_FREE;
+		envs[i].env_id = 0;
+		if (i == NENV - 1) {
+			envs[i].env_link = NULL;
+		}
+		else {
+			envs[i].env_link = &envs[i + 1];
+		}
+	}
 
 	// Per-CPU part of the initialization
 	env_init_percpu();
@@ -165,6 +175,7 @@ env_setup_vm(struct Env *e)
 	if (!(p = page_alloc(ALLOC_ZERO)))
 		return -E_NO_MEM;
 
+
 	// Now, set e->env_pgdir and initialize the page directory.
 	//
 	// Hint:
@@ -181,7 +192,19 @@ env_setup_vm(struct Env *e)
 	//	pp_ref for env_free to work correctly.
 	//    - The functions in kern/pmap.h are handy.
 
-	// LAB 3: Your code here.
+	// need to increment the count for env_free to work
+	p->pp_ref++;
+	// needs to be a virtual address so it can be accessed
+	e->env_pgdir = page2kva(p);
+
+	for (size_t i = 0; i < NPDENTRIES; i++) {
+		// copy the entry from the kernel pgdir (we don't have to mess with the
+		// perms, we want it to only be accessible in kernel mode)
+		if (PGADDR(i, 0, 0) >= (void*)UTOP) {
+			e->env_pgdir[i] = kern_pgdir[i];
+		}
+		// all others will be unmapped since we did ALLOC_ZERO
+	}
 
 	// UVPT maps the env's own page table read-only.
 	// Permissions: kernel R, user R
@@ -245,8 +268,8 @@ env_alloc(struct Env **newenv_store, envid_t parent_id)
 	e->env_tf.tf_cs = GD_UT | 3;
 	// You will set e->env_tf.tf_eip later.
 
-	// Enable interrupts while in user mode.
-	// LAB 4: Your code here.
+	// enable interrupts
+	e->env_tf.tf_eflags |= FL_IF;
 
 	// Clear the page fault handler until user installs one.
 	e->env_pgfault_upcall = 0;
@@ -272,13 +295,28 @@ env_alloc(struct Env **newenv_store, envid_t parent_id)
 static void
 region_alloc(struct Env *e, void *va, size_t len)
 {
-	// LAB 3: Your code here.
-	// (But only if you need it for load_icode.)
-	//
 	// Hint: It is easier to use region_alloc if the caller can pass
 	//   'va' and 'len' values that are not page-aligned.
 	//   You should round va down, and round (va + len) up.
 	//   (Watch out for corner-cases!)
+	if (len == 0) {
+		return;
+	}
+	void *max_addr = ROUNDUP(va + len, PGSIZE);
+	va = ROUNDDOWN(va, PGSIZE);
+	if (max_addr < va) {
+		panic("region_alloc: allocation size wrapped around\n");
+	}
+	for (void *cur_addr = va; cur_addr < max_addr; cur_addr += PGSIZE) {
+		struct PageInfo *pp = page_alloc(0);
+		if (!pp) {
+			panic("region_alloc: out of free pages\n");
+		}
+		int res = page_insert(e->env_pgdir, pp, cur_addr, PTE_W | PTE_U);
+		if (res != 0) {
+			panic("region_alloc: %e\n", res);
+		}
+	}
 }
 
 //
@@ -334,12 +372,51 @@ load_icode(struct Env *e, uint8_t *binary)
 	//  to make sure that the environment starts executing there.
 	//  What?  (See env_run() and env_pop_tf() below.)
 
-	// LAB 3: Your code here.
-
 	// Now map one page for the program's initial stack
 	// at virtual address USTACKTOP - PGSIZE.
+	uint32_t ustackbot = USTACKTOP - PGSIZE;
+	region_alloc(e, (void*)ustackbot, PGSIZE);
 
-	// LAB 3: Your code here.
+	// entry point is at elf->e_entry
+	struct Elf *elf = (struct Elf*)binary;
+	e->env_tf.tf_eip = elf->e_entry;
+	if (elf->e_magic != ELF_MAGIC) {
+		panic("load_icode: bad elf header of %x (expected %x) at %x\n", elf->e_magic, ELF_MAGIC, elf);
+	}
+	struct Proghdr *ph, *eph;
+	ph = (struct Proghdr *) ((uint8_t *) elf + elf->e_phoff);
+	eph = ph + elf->e_phnum;
+	// change address space to the user environment to copy data
+	lcr3(PADDR(e->env_pgdir));
+	for (; ph < eph; ph++) {
+		// p_pa is the load address of this segment (as well as the physical address)
+		// p_va is the virtual address where this should reside in memory
+		// p_filesz is the amount of memory that a loadable segment occupies in the file image; can be zero
+		// p_memsz is bytes the memory image should occupy; can be zero (but must be >= p_filesz)
+		// p_flags: ELF_PROG_FLAG_EXEC ELF_PROG_FLAG_READ ELF_PROG_FLAG_WRITE (-> PTE_W); ignore for now
+		// p_type should be ELF_PROG_LOAD
+		if (ph->p_type == ELF_PROG_LOAD && ph->p_memsz > 0) {
+			uint32_t va_end = ph->p_va + ph->p_memsz;
+			if (va_end < ph->p_va) {
+				panic("load_icode: end address overflow\n");
+			}
+			// the va should be in the user range and not in the stack range;
+			// ignore if mapping an existing page, just overwrite it for now
+			if (va_end >= ustackbot) {
+				panic("load_icode: end address was above the user stack\n");
+			}
+			if (ph->p_memsz < ph->p_filesz) {
+				panic("load_icode: memory size is less than file size\n");
+			}
+			region_alloc(e, (void*)ph->p_va, ph->p_memsz);
+			// these work because we changed the page directory pointer in the cr3
+			// zero the memory first; this handles the case if p_memsz > p_filesz
+			memset((void *)ph->p_va, 0, ph->p_memsz);
+			memcpy((void *)ph->p_va, binary + ph->p_offset, ph->p_filesz);
+		}
+	}
+	// change back to the kernel cr3
+	lcr3(PADDR(kern_pgdir));
 }
 
 //
@@ -356,6 +433,12 @@ env_create(uint8_t *binary, enum EnvType type)
 
 	// If this is the file server (type == ENV_TYPE_FS) give it I/O privileges.
 	// LAB 5: Your code here.
+	struct Env *e;
+	if (env_alloc(&e, 0) != 0) {
+		panic("env_create: Couldn't allocate environment\n");
+	}
+	e->env_type = type;
+	load_icode(e, binary);
 }
 
 //
@@ -456,7 +539,7 @@ env_pop_tf(struct Trapframe *tf)
 		"\taddl $0x8,%%esp\n" /* skip tf_trapno and tf_errcode */
 		"\tiret\n"
 		: : "g" (tf) : "memory");
-	panic("iret failed");  /* mostly to placate the compiler */
+	panic("iret failed\n");  /* mostly to placate the compiler */
 }
 
 //
@@ -484,9 +567,33 @@ env_run(struct Env *e)
 	//	e->env_tf.  Go back through the code you wrote above
 	//	and make sure you have set the relevant parts of
 	//	e->env_tf to sensible values.
-
-	// LAB 3: Your code here.
-
-	panic("env_run not yet implemented");
+	if (curenv) {
+		switch(curenv->env_status) {
+			case ENV_FREE:
+				panic("env_run: Running environment state is ENV_FREE\n");
+				break;
+			case ENV_DYING:
+				panic("TODO: handle curenv ENV_DYING\n");
+				env_free(curenv);
+				break;
+			case ENV_RUNNABLE:
+				panic("env_run: Running environment state is ENV_RUNNABLE\n");
+				break;
+			case ENV_NOT_RUNNABLE:
+				break;
+			case ENV_RUNNING:
+				curenv->env_status = ENV_RUNNABLE;
+				break;
+			default:
+				panic("env_run: Unandled env status %d\n", curenv->env_status);
+				break;
+		}
+	}
+	curenv = e;
+	e->env_status = ENV_RUNNING;
+	e->env_runs++;
+	lcr3(PADDR(e->env_pgdir));
+	unlock_kernel();
+	env_pop_tf(&e->env_tf);
 }
 
