@@ -14,8 +14,6 @@
 #include <kern/cpu.h>
 #include <kern/spinlock.h>
 
-static struct Taskstate ts;
-
 /* For debugging, so print_trapframe can distinguish between printing
  * a saved trapframe and printing the current trapframe and print some
  * additional information in the latter case.
@@ -69,9 +67,28 @@ static const char *trapname(int trapno)
 void
 trap_init(void)
 {
-	extern struct Segdesc gdt[];
+	//extern struct Segdesc gdt[];
 
-	// LAB 3: Your code here.
+	// initialize the idt to point to each of the entries in trapentry.S (use SETGATE macro)
+	// SETGATE(gate, istrap, sel, off, dpl)
+	extern void *vectors[];
+	extern void *irqs[];
+	extern void vector_syscall();
+	extern void vector_default();
+	for (int i = 0; i < 32; i++) {
+		// TODO istrap=0 disables interrupts until next iret
+		uint8_t dpl = 0;
+		if (i == T_BRKPT || i == T_DEBUG) {
+			// breakpoints need to work from usermode
+			dpl = 3;
+		}
+		SETGATE(idt[i], 0, GD_KT, vectors[i], dpl);
+	}
+	for (int i = 0; i < IRQ_COUNT; i++) {
+		SETGATE(idt[IRQ_OFFSET + i], 0, GD_KT, irqs[i], 0);
+	}
+	SETGATE(idt[T_SYSCALL], 0, GD_KT, vector_syscall, 3);
+	SETGATE(idt[T_DEFAULT], 0, GD_KT, vector_default, 3);
 
 	// Per-CPU setup 
 	trap_init_percpu();
@@ -101,23 +118,22 @@ trap_init_percpu(void)
 	// get a triple fault.  If you set up an individual CPU's TSS
 	// wrong, you may not get a fault until you try to return from
 	// user space on that CPU.
-	//
-	// LAB 4: Your code here:
 
 	// Setup a TSS so that we get the right stack
 	// when we trap to the kernel.
-	ts.ts_esp0 = KSTACKTOP;
-	ts.ts_ss0 = GD_KD;
-	ts.ts_iomb = sizeof(struct Taskstate);
+	// CPU_STACK(thiscpu->cpu_id) + KSTKSIZE or thisstack ?
+	thiscpu->cpu_ts.ts_esp0 = CPU_STACK(thiscpu->cpu_id) + KSTKSIZE;
+	thiscpu->cpu_ts.ts_ss0 = GD_KD;
+	thiscpu->cpu_ts.ts_iomb = sizeof(struct Taskstate);
 
 	// Initialize the TSS slot of the gdt.
-	gdt[GD_TSS0 >> 3] = SEG16(STS_T32A, (uint32_t) (&ts),
+	gdt[(GD_TSS0 >> 3) + thiscpu->cpu_id] = SEG16(STS_T32A, (uint32_t) (&thiscpu->cpu_ts),
 					sizeof(struct Taskstate) - 1, 0);
-	gdt[GD_TSS0 >> 3].sd_s = 0;
+	gdt[(GD_TSS0 >> 3) + thiscpu->cpu_id].sd_s = 0;
 
 	// Load the TSS selector (like other segment selectors, the
 	// bottom three bits are special; we leave them 0)
-	ltr(GD_TSS0);
+	ltr(GD_TSS0 + ((thiscpu->cpu_id)<<3));
 
 	// Load the IDT
 	lidt(&idt_pd);
@@ -163,7 +179,7 @@ print_regs(struct PushRegs *regs)
 	cprintf("  esi  0x%08x\n", regs->reg_esi);
 	cprintf("  ebp  0x%08x\n", regs->reg_ebp);
 	cprintf("  oesp 0x%08x\n", regs->reg_oesp);
-	cprintf("  ebx  0x%08x\n", regs->reg_ebx);
+cprintf("  ebx  0x%08x\n", regs->reg_ebx);
 	cprintf("  edx  0x%08x\n", regs->reg_edx);
 	cprintf("  ecx  0x%08x\n", regs->reg_ecx);
 	cprintf("  eax  0x%08x\n", regs->reg_eax);
@@ -173,7 +189,6 @@ static void
 trap_dispatch(struct Trapframe *tf)
 {
 	// Handle processor exceptions.
-	// LAB 3: Your code here.
 
 	// Handle spurious interrupts
 	// The hardware sometimes raises these because of noise on the
@@ -191,6 +206,32 @@ trap_dispatch(struct Trapframe *tf)
 	// Handle keyboard and serial interrupts.
 	// LAB 5: Your code here.
 
+	switch (tf->tf_trapno) {
+		case T_PGFLT:
+			page_fault_handler(tf);
+			return;
+		case T_BRKPT:
+			monitor(tf);
+			return;
+		case T_SYSCALL:
+			tf->tf_regs.reg_eax = syscall(tf->tf_regs.reg_eax,
+					tf->tf_regs.reg_edx, tf->tf_regs.reg_ecx, tf->tf_regs.reg_ebx,
+					tf->tf_regs.reg_edi, tf->tf_regs.reg_esi);
+			// this needs to be env_run not env_pop_tf, otherwise we won't release the lock
+			env_run(curenv);
+			return;
+		// TODO handle kbd properly (just pass through for now)
+		case IRQ_OFFSET + IRQ_KBD:
+			cprintf("Ignoring kbd interrupt\n");
+		case IRQ_OFFSET + IRQ_TIMER:
+			// acknowledge interrupt so other interrupts can be processed; they
+			// will be held pending until this point
+			lapic_eoi();
+			sched_yield();
+			return;
+		default:
+			break;
+	}
 	// Unexpected trap: The user process or the kernel has a bug.
 	print_trapframe(tf);
 	if (tf->tf_cs == GD_KT)
@@ -226,7 +267,7 @@ trap(struct Trapframe *tf)
 		// Trapped from user mode.
 		// Acquire the big kernel lock before doing any
 		// serious kernel work.
-		// LAB 4: Your code here.
+		lock_kernel();
 		assert(curenv);
 
 		// Garbage collect if current enviroment is a zombie
@@ -271,7 +312,9 @@ page_fault_handler(struct Trapframe *tf)
 
 	// Handle kernel-mode page faults.
 
-	// LAB 3: Your code here.
+	if ((tf->tf_cs & 3) == 0) {
+		panic("Kernel mode page fault at addr 0x%x\n", fault_va);
+	}
 
 	// We've already handled kernel-mode exceptions, so if we get here,
 	// the page fault happened in user mode.
@@ -305,7 +348,32 @@ page_fault_handler(struct Trapframe *tf)
 	//   To change what the user environment runs, modify 'curenv->env_tf'
 	//   (the 'tf' variable points at 'curenv->env_tf').
 
-	// LAB 4: Your code here.
+	if (curenv->env_pgfault_upcall) {
+		// set this up so the callback can return to where the exception occured
+		struct UTrapframe utf;
+		utf.utf_fault_va = fault_va;
+		utf.utf_err = tf->tf_err;
+		utf.utf_regs = tf->tf_regs;
+		utf.utf_eip = tf->tf_eip;
+		utf.utf_eflags = tf->tf_eflags;
+		utf.utf_esp = tf->tf_esp;
+		// already on the user exception stack, so no need to switch to it
+		if (tf->tf_esp >= UXSTACKTOP - PGSIZE && tf->tf_esp < UXSTACKTOP) {
+			// need to reserve this in order to return after the callback
+			// the original eip addr has to be written just above the original
+			// stack to ret back to the initial state
+			// in the recursive case, the UTrapframe and the ret would overlap
+			// and we don't want to overwrite the env of UTrapframe
+			tf->tf_esp -= 4;
+		}
+		else {
+			// don't need to reserve space in this case
+			tf->tf_esp = UXSTACKTOP;
+		}
+		USER_STACK_PUSH(curenv, utf);
+		tf->tf_eip = (uintptr_t)curenv->env_pgfault_upcall;
+		env_run(curenv);
+	}
 
 	// Destroy the environment that caused the fault.
 	cprintf("[%08x] user fault va %08x ip %08x\n",

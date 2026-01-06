@@ -96,6 +96,7 @@
 #define KSTACKTOP	KERNBASE
 #define KSTKSIZE	(8*PGSIZE)   		// size of a kernel stack
 #define KSTKGAP		(8*PGSIZE)   		// size of a kernel stack guard
+#define CPU_STACK(n) ((uintptr_t)(KSTACKTOP - ((n) * (KSTKSIZE + KSTKGAP)) - KSTKSIZE))
 
 // Memory-mapped IO.
 #define MMIOLIM		(KSTACKTOP - PTSIZE)
@@ -163,6 +164,12 @@ typedef uint32_t pde_t;
  */
 extern volatile pte_t uvpt[];     // VA of "virtual page table"
 extern volatile pde_t uvpd[];     // VA of current page directory
+// size: 1024
+#define PDEOF(va) (uvpd[PDX((va))])
+#define PDEP(va) (PDEOF(va) & PTE_P)
+// size: 1024 * 1024
+#define PTEOF(va) (uvpt[PGNUM((va))])
+#define PTEORNULL(va) (PDEP(va) ? PTEOF(va) : 0)
 #endif
 
 /*

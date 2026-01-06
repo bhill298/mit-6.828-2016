@@ -30,6 +30,7 @@
 #define T_DEFAULT   500		// catchall
 
 #define IRQ_OFFSET	32	// IRQ 0 corresponds to int IRQ_OFFSET
+#define IRQ_COUNT	16
 
 // Hardware IRQ numbers. We receive these as (IRQ_OFFSET+IRQ_WHATEVER)
 #define IRQ_TIMER        0
@@ -38,6 +39,14 @@
 #define IRQ_SPURIOUS     7
 #define IRQ_IDE         14
 #define IRQ_ERROR       19
+
+// Page Fault (#14) error bits
+// 1 == page-level protection violation, 0 == non-present page
+#define PF_ERR_P  0x1
+// 1 == write, 0 == read
+#define PF_ERR_WR 0x2
+// 1 == usermode, 0 == kernel mode
+#define PF_ERR_US 0x4
 
 #ifndef __ASSEMBLER__
 
@@ -85,6 +94,10 @@ struct UTrapframe {
 	/* the trap-time stack to return to */
 	uintptr_t utf_esp;
 } __attribute__((packed));
+
+// move the env stack pointer down, assert the memory is valid and wriable, then write the memory
+// var has to be properly typed
+#define USER_STACK_PUSH(env, val) {(env)->env_tf.tf_esp-=sizeof(val); user_mem_assert(env, (void*)(env)->env_tf.tf_esp, sizeof(val), PTE_W); *(typeof(val)*)((env)->env_tf.tf_esp) = val;}
 
 #endif /* !__ASSEMBLER__ */
 
