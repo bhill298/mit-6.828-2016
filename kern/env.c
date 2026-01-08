@@ -438,6 +438,11 @@ env_create(uint8_t *binary, enum EnvType type)
 		panic("env_create: Couldn't allocate environment\n");
 	}
 	e->env_type = type;
+	if (type == ENV_TYPE_FS) {
+		// this means that in/out instructions can execute if the privilege level is <= 3, rather than = 0.
+		// (these bits along with others in EFLAGS cannot be changed from ring 3)
+		e->env_tf.tf_eflags |= FL_IOPL_3;
+	}
 	load_icode(e, binary);
 }
 
