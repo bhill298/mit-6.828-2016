@@ -24,19 +24,19 @@ void (*_pgfault_handler)(struct UTrapframe *utf);
 void
 set_pgfault_handler(void (*handler)(struct UTrapframe *utf))
 {
-	int r;
+    int r;
 
-	if (_pgfault_handler == 0) {
-		// First time through!
-		envid_t envid = sys_getenvid();
-		if (sys_page_alloc(envid, (void*)(UXSTACKTOP - PGSIZE), PTE_W)) {
-			panic("Failed to allocate user exception stack\n");
-		}
-		if (sys_env_set_pgfault_upcall(envid, _pgfault_upcall)) {
-			panic("Failed to set user pgfault handler\n");
-		}
-	}
+    if (_pgfault_handler == 0) {
+        // First time through!
+        envid_t envid = sys_getenvid();
+        if (sys_page_alloc(envid, (void*)(UXSTACKTOP - PGSIZE), PTE_W)) {
+            panic("Failed to allocate user exception stack\n");
+        }
+        if (sys_env_set_pgfault_upcall(envid, _pgfault_upcall)) {
+            panic("Failed to set user pgfault handler\n");
+        }
+    }
 
-	// Save handler pointer for assembly to call.
-	_pgfault_handler = handler;
+    // Save handler pointer for assembly to call.
+    _pgfault_handler = handler;
 }
