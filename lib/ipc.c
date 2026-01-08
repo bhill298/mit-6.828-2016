@@ -4,14 +4,14 @@
 
 // Receive a value via IPC and return it.
 // If 'pg' is nonnull, then any page sent by the sender will be mapped at
-//	that address.
+//  that address.
 // If 'from_env_store' is nonnull, then store the IPC sender's envid in
-//	*from_env_store.
+//  *from_env_store.
 // If 'perm_store' is nonnull, then store the IPC sender's page permission
-//	in *perm_store (this is nonzero iff a page was successfully
-//	transferred to 'pg').
+//  in *perm_store (this is nonzero iff a page was successfully
+//  transferred to 'pg').
 // If the system call fails, then store 0 in *fromenv and *perm (if
-//	they're nonnull) and return the error.
+//  they're nonnull) and return the error.
 // Otherwise, return the value sent by the sender
 //
 // Hint:
@@ -49,7 +49,7 @@ ipc_recv(envid_t *from_env_store, void *pg, int *perm_store)
     if (perm_store) {
         *perm_store = perm;
     }
-	return value;
+    return value;
 }
 
 // Send 'val' (and 'pg' with 'perm', if 'pg' is nonnull) to 'toenv'.
@@ -84,9 +84,9 @@ ipc_send(envid_t to_env, uint32_t val, void *pg, int perm)
 envid_t
 ipc_find_env(enum EnvType type)
 {
-	int i;
-	for (i = 0; i < NENV; i++)
-		if (envs[i].env_type == type)
-			return envs[i].env_id;
-	return 0;
+    int i;
+    for (i = 0; i < NENV; i++)
+        if (envs[i].env_type == type)
+            return envs[i].env_id;
+    return 0;
 }
