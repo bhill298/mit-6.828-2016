@@ -145,7 +145,7 @@ error:
 }
 
 // Spawn, taking command-line arguments array directly on the stack.
-// NOTE: Must have a sentinal of NULL at the end of the args
+// NOTE: Must have a sentinel of NULL at the end of the args
 // (none of the args may be NULL).
 int
 spawnl(const char *prog, const char *arg0, ...)
