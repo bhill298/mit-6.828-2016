@@ -65,7 +65,7 @@ ipc_send(envid_t to_env, uint32_t val, void *pg, int perm)
 {
     int r;
     if (!pg) {
-        pg == (void*)UTOP;
+        pg = (void*)UTOP;
     }
     do {
         r = sys_ipc_try_send(to_env, val, pg, perm);
