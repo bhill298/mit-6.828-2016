@@ -221,11 +221,13 @@ serve_read(envid_t envid, union Fsipc *ipc)
         return r;
 
 
+    size_t req_size = MIN(req->req_n, PGSIZE);
     // this clobbers the input buffer once this writes to it
-    if ((r = file_read(o->o_file, ret->ret_buf, req->req_n, o->o_fd->fd_offset)) < 0) {
+    if ((r = file_read(o->o_file, ret->ret_buf, req_size, o->o_fd->fd_offset)) < 0) {
         return r;
     }
     num_read = r;
+    assert(num_read <= req_size);
     o->o_fd->fd_offset += num_read;
 
     return num_read;
@@ -250,10 +252,13 @@ serve_write(envid_t envid, struct Fsreq_write *req)
     if ((r = openfile_lookup(envid, req->req_fileid, &o)) < 0)
         return r;
 
-    if ((r = file_write(o->o_file, req->req_buf, req->req_n, o->o_fd->fd_offset) < 0)) {
+    size_t req_size = MIN(req->req_n, PGSIZE);
+    if ((r = file_write(o->o_file, req->req_buf, req->req_n, o->o_fd->fd_offset)) < 0) {
         return r;
     }
     num_written = r;
+    assert(num_written <= req_size);
+    o->o_fd->fd_offset += num_written;
 
     return num_written;
 }
