@@ -263,7 +263,12 @@ sys_page_map(envid_t srcenvid, void *srcva,
     }
     pp = page_lookup(srcenv->env_pgdir, srcva, &srcpte);
     if (!pp) {
-        warn("%s srcva not mapped in srcenv addr space", __func__);
+        warn("%s: srcva not mapped in srcenv addr space", __func__);
+        return -E_INVAL;
+    }
+    if (!(*srcpte & PTE_P)) {
+        // XXX: added to help debugging, not part of original requirements
+        warn("%s: srcva not present in srcenv addr space", __func__);
         return -E_INVAL;
     }
     if ((perm & PTE_W) && !(*srcpte & PTE_W)) {
@@ -370,6 +375,11 @@ sys_ipc_try_send(envid_t envid, uint32_t value, void *srcva, unsigned perm)
         pp = page_lookup(curenv->env_pgdir, srcva, &pte);
         if (!pp) {
             warn("%s: srcva not mapped", __func__);
+            return -E_INVAL;
+        }
+        if (!(*pte & PTE_P)) {
+            // XXX: added to help debugging, not part of original requirements
+            warn("%s: srcva not present", __func__);
             return -E_INVAL;
         }
         // want to map write in dst, but not write for us
