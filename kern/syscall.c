@@ -110,9 +110,11 @@ sys_env_set_status(envid_t envid, int status)
 
     struct Env *env;
     if (status != ENV_RUNNABLE && status != ENV_NOT_RUNNABLE) {
+        warn("%s: invalid status", __func__);
         return -E_INVAL;
     }
     if (envid2env(envid, &env, 1)) {
+        warn("%s: envid doesn't exist or caller doesn't have permission", __func__);
         return -E_BAD_ENV;
     }
     env->env_status = status;
@@ -148,6 +150,7 @@ sys_env_set_pgfault_upcall(envid_t envid, void *func)
 {
     struct Env *env;
     if (envid2env(envid, &env, 1)) {
+        warn("%s: envid doesn't exist or caller doesn't have permission", __func__);
         return -E_BAD_ENV;
     }
     env->env_pgfault_upcall = func;
@@ -183,19 +186,24 @@ sys_page_alloc(envid_t envid, void *va, int perm)
     struct Env *env;
     struct PageInfo *pp;
     if ((uintptr_t)va >= UTOP || !PAGE_ALIGNED(va)) {
+        warn("%s: va invalid", __func__);
         return -E_INVAL;
     }
     if (perm & ~(PTE_SYSCALL)) {
+        warn("%s: perm invalid", __func__);
         return -E_INVAL;
     }
     if (envid2env(envid, &env, 1)) {
+        warn("%s: envid doesn't exist or caller doesn't have permission", __func__);
         return -E_BAD_ENV;
     }
     pp = page_alloc(ALLOC_ZERO);
     if (!pp) {
+        warn("%s: no memory to allocate new physical page", __func__);
         return -E_NO_MEM;
     }
     if (page_insert(env->env_pgdir, pp, va, perm | PTE_U)) {
+        warn("%s: no memory to allocate Page table", __func__);
         page_free(pp);
         return -E_NO_MEM;
     }
@@ -234,28 +242,36 @@ sys_page_map(envid_t srcenvid, void *srcva,
     pte_t *srcpte;
 
     if ((uintptr_t)srcva >= UTOP || !PAGE_ALIGNED(srcva)) {
+        warn("%s: invalid srcva", __func__);
         return -E_INVAL;
     }
     if ((uintptr_t)dstva >= UTOP || !PAGE_ALIGNED(dstva)) {
+        warn("%s: invalid dstva", __func__);
         return -E_INVAL;
     }
     if (perm & ~(PTE_SYSCALL)) {
+        warn("%s: invalid perm", __func__);
         return -E_INVAL;
     }
     if (envid2env(srcenvid, &srcenv, 1)) {
+        warn("%s: srcenvid doesn't exist or caller doesn't have permission", __func__);
         return -E_BAD_ENV;
     }
     if (envid2env(dstenvid, &dstenv, 1)) {
+        warn("%s: dstenvid doesn't exist or caller doesn't have permission", __func__);
         return -E_BAD_ENV;
     }
     pp = page_lookup(srcenv->env_pgdir, srcva, &srcpte);
     if (!pp) {
+        warn("%s srcva not mapped in srcenv addr space", __func__);
         return -E_INVAL;
     }
     if ((perm & PTE_W) && !(*srcpte & PTE_W)) {
+        warn("%s: srcva read-only but perm is W", __func__);
         return -E_INVAL;
     }
     if (page_insert(dstenv->env_pgdir, pp, dstva, perm | PTE_U)) {
+        warn("%s: no memory to allocate page tables", __func__);
         return -E_NO_MEM;
     }
     return 0;
@@ -275,9 +291,11 @@ sys_page_unmap(envid_t envid, void *va)
     struct Env *env;
 
     if ((uintptr_t)va >= UTOP || !PAGE_ALIGNED(va)) {
+        warn("%s: invalid va", __func__);
         return -E_INVAL;
     }
     if (envid2env(envid, &env, 1)) {
+        warn("%s: envid doesn't exist or caller doesn't have permission", __func__);
         return -E_BAD_ENV;
     }
     // note that this will just do nothing silently for an unmapped va; there's
@@ -342,17 +360,21 @@ sys_ipc_try_send(envid_t envid, uint32_t value, void *srcva, unsigned perm)
     dstenv->env_ipc_perm = 0;
     if ((uintptr_t)srcva < UTOP) {
         if (!PAGE_ALIGNED(srcva)) {
+            warn("%s: srcva page not aligned", __func__);
             return -E_INVAL;
         }
         if (perm & ~(PTE_SYSCALL)) {
+            warn("%s: pte bits not valid", __func__);
             return -E_INVAL;
         }
         pp = page_lookup(curenv->env_pgdir, srcva, &pte);
         if (!pp) {
+            warn("%s: srcva not mapped", __func__);
             return -E_INVAL;
         }
         // want to map write in dst, but not write for us
         if ((perm & PTE_W) && !(*pte & PTE_W)) {
+            warn("%s: src not writable", __func__);
             return -E_INVAL;
         }
         // notably, trying to send when the target isn't waiting on an address
@@ -387,6 +409,7 @@ sys_ipc_recv(void *dstva)
 {
     if ((uintptr_t)dstva < UTOP) {
         if (!PAGE_ALIGNED(dstva)) {
+            warn("%s: dstva not aligned", __func__);
             return -E_INVAL;
         }
         curenv->env_ipc_dstva = dstva;
