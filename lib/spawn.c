@@ -305,6 +305,15 @@ static int
 copy_shared_pages(envid_t child)
 {
     // LAB 5: Your code here.
+    for (unsigned i = 0; i < PGNUM(UTOP); i++) {
+        uintptr_t va = i*PGSIZE;
+        pte_t pte = PTEORNULL(va);
+        if (pte & PTE_SHARE) {
+            if (sys_page_map(0, (void*)va, child, (void*)va, pte & PTE_SYSCALL)) {
+                panic("%s: sys_page_map failure\n", __func__);
+            }
+        }
+    }
     return 0;
 }
 
