@@ -207,14 +207,28 @@ serve_set_size(envid_t envid, struct Fsreq_set_size *req)
 int
 serve_read(envid_t envid, union Fsipc *ipc)
 {
+    // Lab 5: Your code here:
     struct Fsreq_read *req = &ipc->read;
     struct Fsret_read *ret = &ipc->readRet;
+    struct OpenFile *o;
+    int r;
+    int num_read = 0;
 
     if (debug)
         cprintf("serve_read %08x %08x %08x\n", envid, req->req_fileid, req->req_n);
 
-    // Lab 5: Your code here:
-    return 0;
+    if ((r = openfile_lookup(envid, req->req_fileid, &o)) < 0)
+        return r;
+
+
+    // this clobbers the input buffer once this writes to it
+    if ((r = file_read(o->o_file, ret->ret_buf, req->req_n, o->o_fd->fd_offset)) < 0) {
+        return r;
+    }
+    num_read = r;
+    o->o_fd->fd_offset += num_read;
+
+    return num_read;
 }
 
 
@@ -225,11 +239,23 @@ serve_read(envid_t envid, union Fsipc *ipc)
 int
 serve_write(envid_t envid, struct Fsreq_write *req)
 {
+    struct OpenFile *o;
+    int r;
+    int num_written = 0;
+
     if (debug)
         cprintf("serve_write %08x %08x %08x\n", envid, req->req_fileid, req->req_n);
 
     // LAB 5: Your code here.
-    panic("serve_write not implemented");
+    if ((r = openfile_lookup(envid, req->req_fileid, &o)) < 0)
+        return r;
+
+    if ((r = file_write(o->o_file, req->req_buf, req->req_n, o->o_fd->fd_offset) < 0)) {
+        return r;
+    }
+    num_written = r;
+
+    return num_written;
 }
 
 // Stat ipc->stat.req_fileid.  Return the file's struct Stat to the
