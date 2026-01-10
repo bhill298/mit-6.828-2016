@@ -82,7 +82,15 @@ duppage(envid_t childid, unsigned pn)
         // nothing to do
         return 0;
     }
-    if ((pte & (PTE_COW | PTE_W))) {
+    if (pte & PTE_COW && pte & PTE_SHARE) {
+        panic("PTE can't be both COW and SHARE");
+    }
+    if (pte & PTE_SHARE) {
+        // copy all the permission bits (including PTE_SHARE itself)
+        perm = pte & PTE_SYSCALL;
+    }
+    else if ((pte & (PTE_COW | PTE_W))) {
+        // if the parent is writable or COW, the child also needs to be COW
         perm |= PTE_COW;
     }
     // map child page to point to the shared parent phys addr
