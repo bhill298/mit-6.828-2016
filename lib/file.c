@@ -141,7 +141,16 @@ devfile_write(struct Fd *fd, const void *buf, size_t n)
     // remember that write is always allowed to write *fewer*
     // bytes than requested.
     // LAB 5: Your code here
-    panic("devfile_write not implemented");
+    int r;
+
+    size_t to_write = MIN(sizeof(fsipcbuf.write.req_buf), n);
+    fsipcbuf.write.req_fileid = fd->fd_file.id;
+    fsipcbuf.write.req_n = to_write;
+    memmove(fsipcbuf.write.req_buf, buf, to_write);
+    if ((r = fsipc(FSREQ_WRITE, NULL)) < 0)
+        return r;
+    assert(r <= to_write);
+    return r;
 }
 
 static int
