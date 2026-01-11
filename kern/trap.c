@@ -226,6 +226,8 @@ trap_dispatch(struct Trapframe *tf)
             // this needs to be env_run not env_pop_tf, otherwise we won't release the lock
             env_run(curenv);
             return;
+        // acknowledge interrupt so other interrupts can be processed; they
+        // will be held pending until this point
         case IRQ_OFFSET + IRQ_KBD:
             kbd_intr();
             lapic_eoi();
@@ -237,9 +239,11 @@ trap_dispatch(struct Trapframe *tf)
             sched_yield();
             return;
         case IRQ_OFFSET + IRQ_TIMER:
-            // acknowledge interrupt so other interrupts can be processed; they
-            // will be held pending until this point
             lapic_eoi();
+            if (cpunum() == 0) {
+                // we only want this to fire on one CPU so that it doesn't increment multiple times
+                time_tick();
+            }
             sched_yield();
             return;
         default:
