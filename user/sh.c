@@ -40,7 +40,8 @@ again:
             argv[argc++] = t;
             break;
 
-        case '<':   // Input redirection
+        // Input redirection
+        case '<': {
             // Grab the filename from the argument list
             if (gettoken(0, &t) != 'w') {
                 cprintf("syntax error: < not followed by word\n");
@@ -55,9 +56,17 @@ again:
             // then close the original 'fd'.
 
             // LAB 5: Your code here.
-            panic("< redirection not implemented");
+            int fd;
+            if ((fd = open(t, O_RDONLY)) < 0) {
+                cprintf("Failed to open file with < : %s", t);
+                exit();
+            }
+            if (fd != 0) {
+                dup(fd, 0);
+                close(fd);
+            }
             break;
-
+        }
         case '>':   // Output redirection
             // Grab the filename from the argument list
             if (gettoken(0, &t) != 'w') {
