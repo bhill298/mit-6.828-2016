@@ -11,27 +11,50 @@ void sched_halt(void);
 void
 sched_yield(void)
 {
-	struct Env *idle;
+    struct Env *idle = thiscpu->cpu_env;
+    struct Env *next = NULL;
+    int start;
+    int i;
 
-	// Implement simple round-robin scheduling.
-	//
-	// Search through 'envs' for an ENV_RUNNABLE environment in
-	// circular fashion starting just after the env this CPU was
-	// last running.  Switch to the first such environment found.
-	//
-	// If no envs are runnable, but the environment previously
-	// running on this CPU is still ENV_RUNNING, it's okay to
-	// choose that environment.
-	//
-	// Never choose an environment that's currently running on
-	// another CPU (env_status == ENV_RUNNING). If there are
-	// no runnable environments, simply drop through to the code
-	// below to halt the cpu.
+    // Implement simple round-robin scheduling.
+    //
+    // Search through 'envs' for an ENV_RUNNABLE environment in
+    // circular fashion starting just after the env this CPU was
+    // last running.  Switch to the first such environment found.
+    //
+    // If no envs are runnable, but the environment previously
+    // running on this CPU is still ENV_RUNNING, it's okay to
+    // choose that environment.
+    //
+    // Never choose an environment that's currently running on
+    // another CPU (env_status == ENV_RUNNING). If there are
+    // no runnable environments, simply drop through to the code
+    // below to halt the cpu.
 
-	// LAB 4: Your code here.
+    // start at either 0 or the env id after the current env
+    i = start = idle == NULL ? 0 : (ENVX(idle->env_id) + 1) % NENV;
+    do {
+        assert(i >= 0 && i < NENV);
+        if (envs[i].env_status == ENV_RUNNABLE) {
+            next = &envs[i];
+            break;
+        }
+        // increment by 1 looping back to 0, stop when we end up at the start
+        i = (i + 1) % NENV;
+    } while(i != start);
+    // if we didn't find a valid target, and the current environment is
+    // running, schedule that one
+    if (!next && idle && idle->env_status == ENV_RUNNING) {
+        next = idle;
+    }
+    if (next) {
+        // run the environment (does not return)
+        assert(next->env_status != ENV_RUNNING || next->env_cpunum == cpunum());
+        env_run(next);
+    }
 
-	// sched_halt never returns
-	sched_halt();
+    // sched_halt never returns
+    sched_halt();
 }
 
 // Halt this CPU when there is nothing to do. Wait until the
@@ -40,44 +63,44 @@ sched_yield(void)
 void
 sched_halt(void)
 {
-	int i;
+    int i;
 
-	// For debugging and testing purposes, if there are no runnable
-	// environments in the system, then drop into the kernel monitor.
-	for (i = 0; i < NENV; i++) {
-		if ((envs[i].env_status == ENV_RUNNABLE ||
-		     envs[i].env_status == ENV_RUNNING ||
-		     envs[i].env_status == ENV_DYING))
-			break;
-	}
-	if (i == NENV) {
-		cprintf("No runnable environments in the system!\n");
-		while (1)
-			monitor(NULL);
-	}
+    // For debugging and testing purposes, if there are no runnable
+    // environments in the system, then drop into the kernel monitor.
+    for (i = 0; i < NENV; i++) {
+        if ((envs[i].env_status == ENV_RUNNABLE ||
+             envs[i].env_status == ENV_RUNNING ||
+             envs[i].env_status == ENV_DYING))
+            break;
+    }
+    if (i == NENV) {
+        cprintf("No runnable environments in the system!\n");
+        while (1)
+            monitor(NULL);
+    }
 
-	// Mark that no environment is running on this CPU
-	curenv = NULL;
-	lcr3(PADDR(kern_pgdir));
+    // Mark that no environment is running on this CPU
+    curenv = NULL;
+    lcr3(PADDR(kern_pgdir));
 
-	// Mark that this CPU is in the HALT state, so that when
-	// timer interupts come in, we know we should re-acquire the
-	// big kernel lock
-	xchg(&thiscpu->cpu_status, CPU_HALTED);
+    // Mark that this CPU is in the HALT state, so that when
+    // timer interupts come in, we know we should re-acquire the
+    // big kernel lock
+    xchg(&thiscpu->cpu_status, CPU_HALTED);
 
-	// Release the big kernel lock as if we were "leaving" the kernel
-	unlock_kernel();
+    // Release the big kernel lock as if we were "leaving" the kernel
+    unlock_kernel();
 
-	// Reset stack pointer, enable interrupts and then halt.
-	asm volatile (
-		"movl $0, %%ebp\n"
-		"movl %0, %%esp\n"
-		"pushl $0\n"
-		"pushl $0\n"
-		"sti\n"
-		"1:\n"
-		"hlt\n"
-		"jmp 1b\n"
-	: : "a" (thiscpu->cpu_ts.ts_esp0));
+    // Reset stack pointer, enable interrupts and then halt.
+    asm volatile (
+        "movl $0, %%ebp\n"
+        "movl %0, %%esp\n"
+        "pushl $0\n"
+        "pushl $0\n"
+        "sti\n"
+        "1:\n"
+        "hlt\n"
+        "jmp 1b\n"
+    : : "a" (thiscpu->cpu_ts.ts_esp0));
 }
 
