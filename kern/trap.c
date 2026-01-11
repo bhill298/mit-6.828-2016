@@ -200,10 +200,10 @@ trap_dispatch(struct Trapframe *tf)
         return;
     }
 
-	// Add time tick increment to clock interrupts.
-	// Be careful! In multiprocessors, clock interrupts are
-	// triggered on every CPU.
-	// LAB 6: Your code here.
+    // Add time tick increment to clock interrupts.
+    // Be careful! In multiprocessors, clock interrupts are
+    // triggered on every CPU.
+    // LAB 6: Your code here.
 
     // Handle clock interrupts. Don't forget to acknowledge the
     // interrupt using lapic_eoi() before calling the scheduler!

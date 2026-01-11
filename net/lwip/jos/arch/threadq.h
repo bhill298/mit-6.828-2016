@@ -42,11 +42,11 @@ threadq_push(struct thread_queue *tq, struct thread_context *tc)
 {
     tc->tc_queue_link = 0;
     if (!tq->tq_first) {
-	tq->tq_first = tc;
-	tq->tq_last = tc;
+    tq->tq_first = tc;
+    tq->tq_last = tc;
     } else {
-	tq->tq_last->tc_queue_link = tc;
-	tq->tq_last = tc;
+    tq->tq_last->tc_queue_link = tc;
+    tq->tq_last = tc;
     }
 }
 
@@ -54,7 +54,7 @@ static inline struct thread_context *
 threadq_pop(struct thread_queue *tq)
 {
     if (!tq->tq_first)
-	return 0;
+    return 0;
 
     struct thread_context *tc = tq->tq_first;
     tq->tq_first = tc->tc_queue_link;

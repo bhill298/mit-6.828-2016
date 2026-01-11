@@ -82,7 +82,7 @@ low_level_output(struct netif *netif, struct pbuf *p)
 {
     int r = sys_page_alloc(0, (void *)PKTMAP, PTE_U|PTE_W|PTE_P);
     if (r < 0)
-	panic("jif: could not allocate page of memory");
+    panic("jif: could not allocate page of memory");
     struct jif_pkt *pkt = (struct jif_pkt *)PKTMAP;
 
     struct jif *jif;
@@ -92,14 +92,14 @@ low_level_output(struct netif *netif, struct pbuf *p)
     int txsize = 0;
     struct pbuf *q;
     for (q = p; q != NULL; q = q->next) {
-	/* Send the data from the pbuf to the interface, one pbuf at a
-	   time. The size of the data in each pbuf is kept in the ->len
-	   variable. */
+    /* Send the data from the pbuf to the interface, one pbuf at a
+       time. The size of the data in each pbuf is kept in the ->len
+       variable. */
 
-	if (txsize + q->len > 2000)
-	    panic("oversized packet, fragment %d txsize %d\n", q->len, txsize);
-	memcpy(&txbuf[txsize], q->payload, q->len);
-	txsize += q->len;
+    if (txsize + q->len > 2000)
+        panic("oversized packet, fragment %d txsize %d\n", q->len, txsize);
+    memcpy(&txbuf[txsize], q->payload, q->len);
+    txsize += q->len;
     }
 
     pkt->jp_len = txsize;
@@ -125,7 +125,7 @@ low_level_input(void *va)
 
     struct pbuf *p = pbuf_alloc(PBUF_RAW, len, PBUF_POOL);
     if (p == 0)
-	return 0;
+    return 0;
 
     /* We iterate over the pbuf chain until we have read the entire
      * packet into the pbuf. */
@@ -133,14 +133,14 @@ low_level_input(void *va)
     int copied = 0;
     struct pbuf *q;
     for (q = p; q != NULL; q = q->next) {
-	/* Read enough bytes to fill this pbuf in the chain. The
-	 * available data in the pbuf is given by the q->len
-	 * variable. */
-	int bytes = q->len;
-	if (bytes > (len - copied))
-	    bytes = len - copied;
-	memcpy(q->payload, rxbuf + copied, bytes);
-	copied += bytes;
+    /* Read enough bytes to fill this pbuf in the chain. The
+     * available data in the pbuf is given by the q->len
+     * variable. */
+    int bytes = q->len;
+    if (bytes > (len - copied))
+        bytes = len - copied;
+    memcpy(q->payload, rxbuf + copied, bytes);
+    copied += bytes;
     }
 
     return p;
@@ -191,21 +191,21 @@ jif_input(struct netif *netif, void *va)
 
     switch (htons(ethhdr->type)) {
     case ETHTYPE_IP:
-	/* update ARP table */
-	etharp_ip_input(netif, p);
-	/* skip Ethernet header */
-	pbuf_header(p, -(int)sizeof(struct eth_hdr));
-	/* pass to network layer */
-	netif->input(p, netif);
-	break;
+    /* update ARP table */
+    etharp_ip_input(netif, p);
+    /* skip Ethernet header */
+    pbuf_header(p, -(int)sizeof(struct eth_hdr));
+    /* pass to network layer */
+    netif->input(p, netif);
+    break;
       
     case ETHTYPE_ARP:
-	/* pass p to ARP module  */
-	etharp_arp_input(netif, jif->ethaddr, p);
-	break;
+    /* pass p to ARP module  */
+    etharp_arp_input(netif, jif->ethaddr, p);
+    break;
 
     default:
-	pbuf_free(p);
+    pbuf_free(p);
     }
 }
 
@@ -227,8 +227,8 @@ jif_init(struct netif *netif)
     jif = mem_malloc(sizeof(struct jif));
 
     if (jif == NULL) {
-	LWIP_DEBUGF(NETIF_DEBUG, ("jif_init: out of memory\n"));
-	return ERR_MEM;
+    LWIP_DEBUGF(NETIF_DEBUG, ("jif_init: out of memory\n"));
+    return ERR_MEM;
     }
 
     output_envid = (envid_t *)netif->state;

@@ -53,16 +53,16 @@ typedef uint16_t pci_product_id_t;
 #define	PCI_VENDOR_SHIFT			0
 #define	PCI_VENDOR_MASK				0xffff
 #define	PCI_VENDOR(id) \
-	    (((id) >> PCI_VENDOR_SHIFT) & PCI_VENDOR_MASK)
+        (((id) >> PCI_VENDOR_SHIFT) & PCI_VENDOR_MASK)
 
 #define	PCI_PRODUCT_SHIFT			16
 #define	PCI_PRODUCT_MASK			0xffff
 #define	PCI_PRODUCT(id) \
-	    (((id) >> PCI_PRODUCT_SHIFT) & PCI_PRODUCT_MASK)
+        (((id) >> PCI_PRODUCT_SHIFT) & PCI_PRODUCT_MASK)
 
 #define PCI_ID_CODE(vid,pid)					\
-	((((vid) & PCI_VENDOR_MASK) << PCI_VENDOR_SHIFT) |	\
-	 (((pid) & PCI_PRODUCT_MASK) << PCI_PRODUCT_SHIFT))	\
+    ((((vid) & PCI_VENDOR_MASK) << PCI_VENDOR_SHIFT) |	\
+     (((pid) & PCI_PRODUCT_MASK) << PCI_PRODUCT_SHIFT))	\
 
 /*
  * Command and status register.
@@ -74,8 +74,8 @@ typedef uint16_t pci_product_id_t;
 #define	PCI_STATUS_MASK				0xffff
 
 #define PCI_COMMAND_STATUS_CODE(cmd,stat)			\
-	((((cmd) & PCI_COMMAND_MASK) >> PCI_COMMAND_SHIFT) |	\
-	 (((stat) & PCI_STATUS_MASK) >> PCI_STATUS_SHIFT))	\
+    ((((cmd) & PCI_COMMAND_MASK) >> PCI_COMMAND_SHIFT) |	\
+     (((stat) & PCI_STATUS_MASK) >> PCI_STATUS_SHIFT))	\
 
 #define	PCI_COMMAND_IO_ENABLE			0x00000001
 #define	PCI_COMMAND_MEM_ENABLE			0x00000002
@@ -116,27 +116,27 @@ typedef uint8_t pci_revision_t;
 #define	PCI_CLASS_SHIFT				24
 #define	PCI_CLASS_MASK				0xff
 #define	PCI_CLASS(cr) \
-	    (((cr) >> PCI_CLASS_SHIFT) & PCI_CLASS_MASK)
+        (((cr) >> PCI_CLASS_SHIFT) & PCI_CLASS_MASK)
 
 #define	PCI_SUBCLASS_SHIFT			16
 #define	PCI_SUBCLASS_MASK			0xff
 #define	PCI_SUBCLASS(cr) \
-	    (((cr) >> PCI_SUBCLASS_SHIFT) & PCI_SUBCLASS_MASK)
+        (((cr) >> PCI_SUBCLASS_SHIFT) & PCI_SUBCLASS_MASK)
 
 #define	PCI_INTERFACE_SHIFT			8
 #define	PCI_INTERFACE_MASK			0xff
 #define	PCI_INTERFACE(cr) \
-	    (((cr) >> PCI_INTERFACE_SHIFT) & PCI_INTERFACE_MASK)
+        (((cr) >> PCI_INTERFACE_SHIFT) & PCI_INTERFACE_MASK)
 
 #define	PCI_REVISION_SHIFT			0
 #define	PCI_REVISION_MASK			0xff
 #define	PCI_REVISION(cr) \
-	    (((cr) >> PCI_REVISION_SHIFT) & PCI_REVISION_MASK)
+        (((cr) >> PCI_REVISION_SHIFT) & PCI_REVISION_MASK)
 
 #define	PCI_CLASS_CODE(mainclass, subclass, interface) \
-	    ((((mainclass) & PCI_CLASS_MASK) << PCI_CLASS_SHIFT) | \
-	     (((subclass) & PCI_SUBCLASS_MASK) << PCI_SUBCLASS_SHIFT) | \
-	     (((interface) & PCI_INTERFACE_MASK) << PCI_INTERFACE_SHIFT))
+        ((((mainclass) & PCI_CLASS_MASK) << PCI_CLASS_SHIFT) | \
+         (((subclass) & PCI_SUBCLASS_MASK) << PCI_SUBCLASS_SHIFT) | \
+         (((interface) & PCI_INTERFACE_MASK) << PCI_INTERFACE_SHIFT))
 
 /* base classes */
 #define	PCI_CLASS_PREHISTORIC			0x00
@@ -304,34 +304,34 @@ typedef uint8_t pci_revision_t;
 #define	PCI_BIST_SHIFT				24
 #define	PCI_BIST_MASK				0xff
 #define	PCI_BIST(bhlcr) \
-	    (((bhlcr) >> PCI_BIST_SHIFT) & PCI_BIST_MASK)
+        (((bhlcr) >> PCI_BIST_SHIFT) & PCI_BIST_MASK)
 
 #define	PCI_HDRTYPE_SHIFT			16
 #define	PCI_HDRTYPE_MASK			0xff
 #define	PCI_HDRTYPE(bhlcr) \
-	    (((bhlcr) >> PCI_HDRTYPE_SHIFT) & PCI_HDRTYPE_MASK)
+        (((bhlcr) >> PCI_HDRTYPE_SHIFT) & PCI_HDRTYPE_MASK)
 
 #define	PCI_HDRTYPE_TYPE(bhlcr) \
-	    (PCI_HDRTYPE(bhlcr) & 0x7f)
+        (PCI_HDRTYPE(bhlcr) & 0x7f)
 #define	PCI_HDRTYPE_MULTIFN(bhlcr) \
-	    ((PCI_HDRTYPE(bhlcr) & 0x80) != 0)
+        ((PCI_HDRTYPE(bhlcr) & 0x80) != 0)
 
 #define	PCI_LATTIMER_SHIFT			8
 #define	PCI_LATTIMER_MASK			0xff
 #define	PCI_LATTIMER(bhlcr) \
-	    (((bhlcr) >> PCI_LATTIMER_SHIFT) & PCI_LATTIMER_MASK)
+        (((bhlcr) >> PCI_LATTIMER_SHIFT) & PCI_LATTIMER_MASK)
 
 #define	PCI_CACHELINE_SHIFT			0
 #define	PCI_CACHELINE_MASK			0xff
 #define	PCI_CACHELINE(bhlcr) \
-	    (((bhlcr) >> PCI_CACHELINE_SHIFT) & PCI_CACHELINE_MASK)
+        (((bhlcr) >> PCI_CACHELINE_SHIFT) & PCI_CACHELINE_MASK)
 
 #define PCI_BHLC_CODE(bist,type,multi,latency,cacheline)		\
-	    ((((bist) & PCI_BIST_MASK) << PCI_BIST_SHIFT) |		\
-	     (((type) & PCI_HDRTYPE_MASK) << PCI_HDRTYPE_SHIFT) |	\
-	     (((multi)?0x80:0) << PCI_HDRTYPE_SHIFT) |			\
-	     (((latency) & PCI_LATTIMER_MASK) << PCI_LATTIMER_SHIFT) |	\
-	     (((cacheline) & PCI_CACHELINE_MASK) << PCI_CACHELINE_SHIFT))
+        ((((bist) & PCI_BIST_MASK) << PCI_BIST_SHIFT) |		\
+         (((type) & PCI_HDRTYPE_MASK) << PCI_HDRTYPE_SHIFT) |	\
+         (((multi)?0x80:0) << PCI_HDRTYPE_SHIFT) |			\
+         (((latency) & PCI_LATTIMER_MASK) << PCI_LATTIMER_SHIFT) |	\
+         (((cacheline) & PCI_CACHELINE_MASK) << PCI_CACHELINE_SHIFT))
 
 /*
  * PCI header type
@@ -350,7 +350,7 @@ typedef uint8_t pci_revision_t;
 #define	PCI_MAPREG_PCB_END		0x14
 
 #define	PCI_MAPREG_TYPE(mr)						\
-	    ((mr) & PCI_MAPREG_TYPE_MASK)
+        ((mr) & PCI_MAPREG_TYPE_MASK)
 #define	PCI_MAPREG_TYPE_MASK			0x00000001
 
 #define	PCI_MAPREG_TYPE_MEM			0x00000000
@@ -358,7 +358,7 @@ typedef uint8_t pci_revision_t;
 #define	PCI_MAPREG_ROM_ENABLE			0x00000001
 
 #define	PCI_MAPREG_MEM_TYPE(mr)						\
-	    ((mr) & PCI_MAPREG_MEM_TYPE_MASK)
+        ((mr) & PCI_MAPREG_MEM_TYPE_MASK)
 #define	PCI_MAPREG_MEM_TYPE_MASK		0x00000006
 
 #define	PCI_MAPREG_MEM_TYPE_32BIT		0x00000000
@@ -366,32 +366,32 @@ typedef uint8_t pci_revision_t;
 #define	PCI_MAPREG_MEM_TYPE_64BIT		0x00000004
 
 #define	PCI_MAPREG_MEM_PREFETCHABLE(mr)				\
-	    (((mr) & PCI_MAPREG_MEM_PREFETCHABLE_MASK) != 0)
+        (((mr) & PCI_MAPREG_MEM_PREFETCHABLE_MASK) != 0)
 #define	PCI_MAPREG_MEM_PREFETCHABLE_MASK	0x00000008
 
 #define	PCI_MAPREG_MEM_ADDR(mr)						\
-	    ((mr) & PCI_MAPREG_MEM_ADDR_MASK)
+        ((mr) & PCI_MAPREG_MEM_ADDR_MASK)
 #define	PCI_MAPREG_MEM_SIZE(mr)						\
-	    (PCI_MAPREG_MEM_ADDR(mr) & -PCI_MAPREG_MEM_ADDR(mr))
+        (PCI_MAPREG_MEM_ADDR(mr) & -PCI_MAPREG_MEM_ADDR(mr))
 #define	PCI_MAPREG_MEM_ADDR_MASK		0xfffffff0
 
 #define	PCI_MAPREG_MEM64_ADDR(mr)					\
-	    ((mr) & PCI_MAPREG_MEM64_ADDR_MASK)
+        ((mr) & PCI_MAPREG_MEM64_ADDR_MASK)
 #define	PCI_MAPREG_MEM64_SIZE(mr)					\
-	    (PCI_MAPREG_MEM64_ADDR(mr) & -PCI_MAPREG_MEM64_ADDR(mr))
+        (PCI_MAPREG_MEM64_ADDR(mr) & -PCI_MAPREG_MEM64_ADDR(mr))
 #define	PCI_MAPREG_MEM64_ADDR_MASK		0xfffffffffffffff0ULL
 
 #define	PCI_MAPREG_IO_ADDR(mr)						\
-	    ((mr) & PCI_MAPREG_IO_ADDR_MASK)
+        ((mr) & PCI_MAPREG_IO_ADDR_MASK)
 #define	PCI_MAPREG_IO_SIZE(mr)						\
-	    (PCI_MAPREG_IO_ADDR(mr) & -PCI_MAPREG_IO_ADDR(mr))
+        (PCI_MAPREG_IO_ADDR(mr) & -PCI_MAPREG_IO_ADDR(mr))
 #define	PCI_MAPREG_IO_ADDR_MASK			0xfffffffc
 
 #define PCI_MAPREG_SIZE_TO_MASK(size)					\
-	    (-(size))
+        (-(size))
 
 #define PCI_MAPREG_NUM(offset)						\
-	    (((unsigned)(offset)-PCI_MAPREG_START)/4)
+        (((unsigned)(offset)-PCI_MAPREG_START)/4)
 
 
 /*
@@ -441,7 +441,7 @@ typedef uint8_t pci_revision_t;
 #define	PCI_VPD_ADDRESS_MASK	0x7fff
 #define	PCI_VPD_ADDRESS_SHIFT	16
 #define	PCI_VPD_ADDRESS(ofs)	\
-	(((ofs) & PCI_VPD_ADDRESS_MASK) << PCI_VPD_ADDRESS_SHIFT)
+    (((ofs) & PCI_VPD_ADDRESS_MASK) << PCI_VPD_ADDRESS_SHIFT)
 #define	PCI_VPD_DATAREG(ofs)	((ofs) + 4)
 #define	PCI_VPD_OPFLAG		0x80000000
 
@@ -545,38 +545,38 @@ typedef uint8_t pci_intr_line_t;
 #define PCI_MAX_LAT_SHIFT			24
 #define	PCI_MAX_LAT_MASK			0xff
 #define	PCI_MAX_LAT(icr) \
-	    (((icr) >> PCI_MAX_LAT_SHIFT) & PCI_MAX_LAT_MASK)
+        (((icr) >> PCI_MAX_LAT_SHIFT) & PCI_MAX_LAT_MASK)
 
 #define PCI_MIN_GNT_SHIFT			16
 #define	PCI_MIN_GNT_MASK			0xff
 #define	PCI_MIN_GNT(icr) \
-	    (((icr) >> PCI_MIN_GNT_SHIFT) & PCI_MIN_GNT_MASK)
+        (((icr) >> PCI_MIN_GNT_SHIFT) & PCI_MIN_GNT_MASK)
 
 #define	PCI_INTERRUPT_GRANT_SHIFT		24
 #define	PCI_INTERRUPT_GRANT_MASK		0xff
 #define	PCI_INTERRUPT_GRANT(icr) \
-	    (((icr) >> PCI_INTERRUPT_GRANT_SHIFT) & PCI_INTERRUPT_GRANT_MASK)
+        (((icr) >> PCI_INTERRUPT_GRANT_SHIFT) & PCI_INTERRUPT_GRANT_MASK)
 
 #define	PCI_INTERRUPT_LATENCY_SHIFT		16
 #define	PCI_INTERRUPT_LATENCY_MASK		0xff
 #define	PCI_INTERRUPT_LATENCY(icr) \
-	    (((icr) >> PCI_INTERRUPT_LATENCY_SHIFT) & PCI_INTERRUPT_LATENCY_MASK)
+        (((icr) >> PCI_INTERRUPT_LATENCY_SHIFT) & PCI_INTERRUPT_LATENCY_MASK)
 
 #define	PCI_INTERRUPT_PIN_SHIFT			8
 #define	PCI_INTERRUPT_PIN_MASK			0xff
 #define	PCI_INTERRUPT_PIN(icr) \
-	    (((icr) >> PCI_INTERRUPT_PIN_SHIFT) & PCI_INTERRUPT_PIN_MASK)
+        (((icr) >> PCI_INTERRUPT_PIN_SHIFT) & PCI_INTERRUPT_PIN_MASK)
 
 #define	PCI_INTERRUPT_LINE_SHIFT		0
 #define	PCI_INTERRUPT_LINE_MASK			0xff
 #define	PCI_INTERRUPT_LINE(icr) \
-	    (((icr) >> PCI_INTERRUPT_LINE_SHIFT) & PCI_INTERRUPT_LINE_MASK)
+        (((icr) >> PCI_INTERRUPT_LINE_SHIFT) & PCI_INTERRUPT_LINE_MASK)
 
 #define PCI_INTERRUPT_CODE(lat,gnt,pin,line)		\
-	  ((((lat)&PCI_INTERRUPT_LATENCY_MASK)<<PCI_INTERRUPT_LATENCY_SHIFT)| \
-	   (((gnt)&PCI_INTERRUPT_GRANT_MASK)  <<PCI_INTERRUPT_GRANT_SHIFT)  | \
-	   (((pin)&PCI_INTERRUPT_PIN_MASK)    <<PCI_INTERRUPT_PIN_SHIFT)    | \
-	   (((line)&PCI_INTERRUPT_LINE_MASK)  <<PCI_INTERRUPT_LINE_SHIFT))
+      ((((lat)&PCI_INTERRUPT_LATENCY_MASK)<<PCI_INTERRUPT_LATENCY_SHIFT)| \
+       (((gnt)&PCI_INTERRUPT_GRANT_MASK)  <<PCI_INTERRUPT_GRANT_SHIFT)  | \
+       (((pin)&PCI_INTERRUPT_PIN_MASK)    <<PCI_INTERRUPT_PIN_SHIFT)    | \
+       (((line)&PCI_INTERRUPT_LINE_MASK)  <<PCI_INTERRUPT_LINE_SHIFT))
 
 #define	PCI_INTERRUPT_PIN_NONE			0x00
 #define	PCI_INTERRUPT_PIN_A			0x01
@@ -643,15 +643,15 @@ typedef uint8_t pci_intr_line_t;
  * Vital Product Data resource tags.
  */
 struct pci_vpd_smallres {
-	uint8_t		vpdres_byte0;		/* length of data + tag */
-	/* Actual data. */
+    uint8_t		vpdres_byte0;		/* length of data + tag */
+    /* Actual data. */
 } __attribute__((__packed__));
 
 struct pci_vpd_largeres {
-	uint8_t		vpdres_byte0;
-	uint8_t		vpdres_len_lsb;		/* length of data only */
-	uint8_t		vpdres_len_msb;
-	/* Actual data. */
+    uint8_t		vpdres_byte0;
+    uint8_t		vpdres_len_lsb;		/* length of data only */
+    uint8_t		vpdres_len_msb;
+    /* Actual data. */
 } __attribute__((__packed__));
 
 #define	PCI_VPDRES_ISLARGE(x)			((x) & 0x80)
@@ -669,10 +669,10 @@ struct pci_vpd_largeres {
 #define	PCI_VPDRES_TYPE_VPD			0x10	/* large */
 
 struct pci_vpd {
-	uint8_t		vpd_key0;
-	uint8_t		vpd_key1;
-	uint8_t		vpd_len;		/* length of data only */
-	/* Actual data. */
+    uint8_t		vpd_key0;
+    uint8_t		vpd_key1;
+    uint8_t		vpd_len;		/* length of data only */
+    /* Actual data. */
 } __attribute__((__packed__));
 
 /*
