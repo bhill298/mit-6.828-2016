@@ -1,0 +1,7 @@
+{
+    "C_Cpp.default.cStandard": "gnu99",
+    "C_Cpp.default.intelliSenseMode": "linux-gcc-x86",
+    "C_Cpp.default.defines": [
+        "JOS_USER"
+    ]
+}
