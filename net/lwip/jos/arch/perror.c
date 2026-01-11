@@ -156,11 +156,11 @@ const char *sys_errlist[] = {
 
 void
 perror(const char *s) {
-	int err = errno;
-	cprintf("%s: %s\n", s, e2s(err));
+    int err = errno;
+    cprintf("%s: %s\n", s, e2s(err));
 }
 
 const char *
 e2s(int err) {
-	return sys_errlist[err];
+    return sys_errlist[err];
 }

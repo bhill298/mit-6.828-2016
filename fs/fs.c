@@ -62,14 +62,14 @@ alloc_block(void)
     // super->s_nblocks blocks in the disk altogether.
 
     // LAB 5: Your code here.
-	for (uint32_t blockno = 1; blockno < super->s_nblocks; blockno++) {
-		if (block_is_free(blockno)) {
-			bitmap[blockno / 32] &= ~(1 << (blockno % 32));
-			// the bitmap starts at block 2
-			flush_block(diskaddr(2 + blockno / BLKBITSIZE));
-			return blockno;
-		}
-	}
+    for (uint32_t blockno = 1; blockno < super->s_nblocks; blockno++) {
+        if (block_is_free(blockno)) {
+            bitmap[blockno / 32] &= ~(1 << (blockno % 32));
+            // the bitmap starts at block 2
+            flush_block(diskaddr(2 + blockno / BLKBITSIZE));
+            return blockno;
+        }
+    }
     return -E_NO_DISK;
 }
 
@@ -141,37 +141,37 @@ fs_init(void)
 static int
 file_block_walk(struct File *f, uint32_t filebno, uint32_t **ppdiskbno, bool alloc)
 {
-	// direct blocks are stored in the file structure itself
-	if (filebno < NDIRECT) {
+    // direct blocks are stored in the file structure itself
+    if (filebno < NDIRECT) {
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Waddress-of-packed-member"
-		*ppdiskbno = &f->f_direct[filebno];
+        *ppdiskbno = &f->f_direct[filebno];
 #pragma GCC diagnostic pop
-		return 0;
-	}
-	// so we can treat it directly as an index into the indirect block
-	filebno -= NDIRECT;
-	// indirect blocks are stored in a separate block on disk
-	if (filebno < NINDIRECT) {
-		// if the indirect block is 0, we need to allocate one
-		if (f->f_indirect == 0) {
-			if (!alloc) {
-				return -E_NOT_FOUND;
-			}
-			int r;
-			if ((r = alloc_block()) < 0) {
-				return -E_NO_DISK;
-			}
-			// memset to 0 to indicate all of them are uninitialized at first (and not to reuse old data)
-			memset(diskaddr(r), 0, BLKSIZE);
-			f->f_indirect = r;
-		}
-		// treat the disk block as an array of block numbers, then get the one asked for
-		uint32_t *blockno = diskaddr(f->f_indirect);
-		*ppdiskbno = &blockno[filebno];
-		return 0;
-	}
-	return -E_INVAL;
+        return 0;
+    }
+    // so we can treat it directly as an index into the indirect block
+    filebno -= NDIRECT;
+    // indirect blocks are stored in a separate block on disk
+    if (filebno < NINDIRECT) {
+        // if the indirect block is 0, we need to allocate one
+        if (f->f_indirect == 0) {
+            if (!alloc) {
+                return -E_NOT_FOUND;
+            }
+            int r;
+            if ((r = alloc_block()) < 0) {
+                return -E_NO_DISK;
+            }
+            // memset to 0 to indicate all of them are uninitialized at first (and not to reuse old data)
+            memset(diskaddr(r), 0, BLKSIZE);
+            f->f_indirect = r;
+        }
+        // treat the disk block as an array of block numbers, then get the one asked for
+        uint32_t *blockno = diskaddr(f->f_indirect);
+        *ppdiskbno = &blockno[filebno];
+        return 0;
+    }
+    return -E_INVAL;
 }
 
 // Set *blk to the address in memory where the filebno'th
@@ -185,21 +185,21 @@ file_block_walk(struct File *f, uint32_t filebno, uint32_t **ppdiskbno, bool all
 int
 file_get_block(struct File *f, uint32_t filebno, char **blk)
 {
-	// LAB 5: Your code here.
-	int r;
-	uint32_t *pdiskbno;
-	if ((r = file_block_walk(f, filebno, &pdiskbno, 1)) < 0) {
-		return r;
-	}
-	// if the block hasn't already been allocated at this file block number, then allocate it
-	if (*pdiskbno == 0) {
-		if ((r = alloc_block()) < 0) {
-			return -E_NO_DISK;
-		}
-		*pdiskbno = r;
-	}
-	*blk = diskaddr(*pdiskbno);
-	return 0;
+    // LAB 5: Your code here.
+    int r;
+    uint32_t *pdiskbno;
+    if ((r = file_block_walk(f, filebno, &pdiskbno, 1)) < 0) {
+        return r;
+    }
+    // if the block hasn't already been allocated at this file block number, then allocate it
+    if (*pdiskbno == 0) {
+        if ((r = alloc_block()) < 0) {
+            return -E_NO_DISK;
+        }
+        *pdiskbno = r;
+    }
+    *blk = diskaddr(*pdiskbno);
+    return 0;
 }
 
 // Try to find a file named "name" in dir.  If so, set *file to it.

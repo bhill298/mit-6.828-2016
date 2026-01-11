@@ -368,8 +368,8 @@ umain(int argc, char **argv)
     outw(0x8A00, 0x8A00);
     cprintf("FS can do I/O\n");
 
-	serve_init();
-	fs_init();
-	serve();
+    serve_init();
+    fs_init();
+    serve();
 }
 
