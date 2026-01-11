@@ -142,6 +142,15 @@ sys_env_set_trapframe(envid_t envid, struct Trapframe *tf)
     env->env_tf = *tf;
     // ensure enable interrupts
     env->env_tf.tf_eflags |= FL_IF;
+    // ensure IOPL = 3 if fs, 0 if not
+    if (env->env_type == ENV_TYPE_FS) {
+        env->env_tf.tf_eflags |= FL_IOPL_3;
+    }
+    else {
+        // force bits to 0
+        env->env_tf.tf_eflags &= ~FL_IOPL_3;
+    }
+
     // ensure CPL 3 for all segment registers
     env->env_tf.tf_ds = GD_UD | 3;
     env->env_tf.tf_es = GD_UD | 3;

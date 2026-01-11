@@ -443,6 +443,7 @@ env_create(uint8_t *binary, enum EnvType type)
         // (these bits along with others in EFLAGS cannot be changed from ring 3)
         e->env_tf.tf_eflags |= FL_IOPL_3;
     }
+    // otherwise IOPL defaults to 0 (FL_IOPL_0)
     load_icode(e, binary);
 }
 
