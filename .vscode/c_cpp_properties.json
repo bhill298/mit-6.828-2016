@@ -3,7 +3,8 @@
         {
             "name": "Linux",
             "includePath": [
-                "${workspaceFolder}/**"
+                "${workspaceFolder}/**",
+                "${workspaceFolder}/net/lwip/include/ipv4"
             ],
             "defines": ["JOS_USER"],
             "compilerPath": "/usr/bin/gcc",
