@@ -15,6 +15,7 @@ static uint32_t pci_conf1_data_ioport = 0x0cfc;
 
 // Forward declarations
 static int pci_bridge_attach(struct pci_func *pcif);
+static int e1000_attach(struct pci_func *pcif);
 
 // PCI driver table
 struct pci_driver {
@@ -28,9 +29,13 @@ struct pci_driver pci_attach_class[] = {
     { 0, 0, 0 },
 };
 
+#define PCI_VENDOR_82540EM 0x8086
+#define PCI_PRODUCT_82540EM 0x100e
+
 // pci_attach_vendor matches the vendor ID and device ID of a PCI device. key1
 // and key2 should be the vendor ID and device ID respectively
 struct pci_driver pci_attach_vendor[] = {
+    { PCI_VENDOR_82540EM, PCI_PRODUCT_82540EM, &e1000_attach },
     { 0, 0, 0 },
 };
 
@@ -183,6 +188,14 @@ pci_bridge_attach(struct pci_func *pcif)
             (busreg >> PCI_BRIDGE_BUS_SUBORDINATE_SHIFT) & 0xff);
 
     pci_scan_bus(&nbus);
+    return 1;
+}
+
+static int
+e1000_attach(struct pci_func *pcif)
+{
+    pci_func_enable(pcif);
+    // > 0 indicates success (the return value itself is unused)
     return 1;
 }
 
