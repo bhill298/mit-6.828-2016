@@ -106,6 +106,6 @@ typedef struct {
 } e1000_tipg;
 
 int e1000_attach(struct pci_func *pcif);
-int e1000_tx_packet(void *data, int len);
+int e1000_tx_packet(void *data, uint16_t len);
 
 #endif	// JOS_KERN_E1000_H
