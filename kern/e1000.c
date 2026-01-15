@@ -98,7 +98,7 @@ int e1000_attach(struct pci_func *pcif)
 
 // Write a function to transmit a packet by checking that the next descriptor is free, copying the packet data into the
 // next descriptor, and updating TDT. Make sure you handle the transmit queue being full.
-int e1000_tx_packet(void *data, int len) {
+int e1000_tx_packet(void *data, uint16_t len) {
     // return 0 on success, -1 if transmit queue is full, panic otherwise
     // head is tracked based on dd bits (if 0, free)
     static uint16_t tx_tail = 0;
