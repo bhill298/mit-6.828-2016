@@ -16,9 +16,6 @@ static uint32_t pci_conf1_data_ioport = 0x0cfc;
 
 // Forward declarations
 static int pci_bridge_attach(struct pci_func *pcif);
-static int e1000_attach(struct pci_func *pcif);
-
-volatile uint32_t *e1000_bar0;
 
 // PCI driver table
 struct pci_driver {
@@ -191,29 +188,6 @@ pci_bridge_attach(struct pci_func *pcif)
             (busreg >> PCI_BRIDGE_BUS_SUBORDINATE_SHIFT) & 0xff);
 
     pci_scan_bus(&nbus);
-    return 1;
-}
-
-static int
-e1000_attach(struct pci_func *pcif)
-{
-    // this sends the pci command to start the device at the bus:dev.fn
-    // then it queries the BARs and saves them to pcif->reg_base and pcif->reg_size
-    pci_func_enable(pcif);
-
-    // create a virtual memory mapping for the E1000's BAR 0
-    // by calling mmio_map_region
-    assert(pcif->reg_base[0] != 0);
-    assert(pcif->reg_size[0] != 0);
-    // map region mmio and get a virtual address mapping for it in the MMIO region
-    // can't access directly with KADDR, since it is at a high physical addr
-    e1000_bar0 = mmio_map_region(pcif->reg_base[0], pcif->reg_size[0]);
-    cprintf("e1000 BAR0 mapped at va -> pa: %p -> %p\n", e1000_bar0, pcif->reg_base[0]);
-    // indicates a full duplex link is up at 1000 MB/s, among other things
-    assert(e1000_reg(E1000_STATUS) == 0x80080783);
-
-
-    // > 0 indicates success (the return value itself is unused)
     return 1;
 }
 
