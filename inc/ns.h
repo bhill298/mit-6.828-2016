@@ -7,6 +7,8 @@
 #include <inc/mmu.h>
 #include <lwip/sockets.h>
 
+#define MAX_ETHERNET_PACKET_LENGTH 1518
+
 struct jif_pkt {
     int jp_len;
     char jp_data[0];

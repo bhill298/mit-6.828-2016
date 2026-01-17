@@ -5,6 +5,7 @@
 #include <inc/mmu.h>
 #include <kern/pci.h>
 #include <kern/pmap.h>
+#include <inc/ns.h>
 
 /* Register Set. (82543, 82544)
  *
@@ -41,7 +42,6 @@
 #define E1000_RAL(n) (E1000_RA + (8 * (n))) /* 16 registers contain the lower bits of the 48-bit Ethernet address */
 #define E1000_RAH(n) (E1000_RA + 0x4 + (8 * (n))) /* 16 registers contain the upper bits of the 48-bit Ethernet address */
 
-#define MAX_ETHERNET_PACKET_LENGTH 1518
 // enough to fit a packet, rounded up to even multiple of page size (and valid tx packet buffer length)
 #define E1000_BUFFER_SIZE 2048
 #define E1000_PACKETS_PER_PAGE (PGSIZE / E1000_BUFFER_SIZE)
@@ -183,7 +183,7 @@ typedef struct {
             uint32_t rxseq : 1;
             uint32_t rxdmt0 : 1;
             uint32_t res1 : 1; // should always be 0
-            uint32_t rx0 : 1;
+            uint32_t rxo : 1;
             uint32_t rxt0 : 1;
             uint32_t res2 : 1; // should always be 0
             uint32_t mdac : 1;
@@ -232,5 +232,6 @@ typedef struct {
 
 int e1000_attach(struct pci_func *pcif);
 int e1000_tx_packet(void *data, uint16_t len);
+int e1000_rx_packet(void *data, uint16_t *len);
 
 #endif	// JOS_KERN_E1000_H

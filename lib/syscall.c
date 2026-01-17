@@ -128,3 +128,9 @@ sys_net_send(void *data, uint16_t len)
 {
     return syscall(SYS_net_send, 0, (uint32_t)data, len, 0, 0, 0);
 }
+
+int
+sys_net_recv(void *data, uint16_t *len)
+{
+    return syscall(SYS_net_recv, 0, (uint32_t)data, len, 0, 0, 0);
+}

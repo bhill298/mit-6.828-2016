@@ -493,6 +493,28 @@ sys_net_send(void *data, uint16_t len) {
     return 0;
 }
 
+static int
+sys_net_recv(void *data, uint16_t *len) {
+    int ret;
+    if ((uintptr_t)data + *len >= UTOP) {
+        warn("%s: data buffer invalid", __func__);
+        return -E_INVAL;
+    }
+    for (uint32_t off = 0; off < *len; off += PGSIZE) {
+        if (!page_lookup(curenv->env_pgdir, (unsigned char*)data + off, NULL)) {
+            warn("%s: data buffer unmapped", __func__);
+            return -E_INVAL;
+        }
+    }
+    if ((ret = e1000_rx_packet(data, len)) < 0) {
+        if (ret == -1 ) {
+            return -E_QUEUE_EMPTY;
+        }
+        return -E_INVAL;
+    }
+    return 0;
+}
+
 // Dispatches to the correct kernel function, passing the arguments.
 int32_t
 syscall(uint32_t syscallno, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t a4, uint32_t a5)
@@ -535,6 +557,8 @@ syscall(uint32_t syscallno, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t a4, 
             return sys_time_msec();
         case SYS_net_send:
             return sys_net_send((void*)a1, (uint16_t)a2);
+        case SYS_net_recv:
+            return sys_net_recv((void*)a1, (uint16_t*)a2);
         default:
             return -E_INVAL;
     }
