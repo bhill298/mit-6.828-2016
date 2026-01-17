@@ -257,7 +257,7 @@ int e1000_rx_packet(void *data, uint16_t *len) {
         // descriptor has been written to
         memcpy(data, e1000_rx_data_addr(rx_head), written_len);
         *len = written_len;
-        rx_head = (rx_head + 1) % E1000_NUM_TX_DESCRIPTORS;
+        rx_head = (rx_head + 1) % E1000_NUM_RX_DESCRIPTORS;
         e1000_reg(E1000_RDT) = rx_head;
         return 0;
     }
