@@ -596,7 +596,7 @@ syscall(uint32_t syscallno, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t a4, 
         case SYS_net_send:
             return sys_net_send((void*)a1, (uint16_t)a2);
         case SYS_net_recv:
-            return sys_net_recv((void*)a1, (uint16_t*)a2);
+            return sys_net_recv((void*)a1, (void*)a2);
         default:
             return -E_INVAL;
     }

@@ -30,8 +30,13 @@ input(envid_t ns_envid)
             if (ret != -E_QUEUE_EMPTY) {
                 panic("%s: unexpected return value", __func__);
             }
+            // no packet data, wait and then try again
             sys_yield();
             continue;
+        }
+        // don't clobber a previous packet until it's been handled
+        while (envs[ENVX(ns_envid)].env_ipc_recving != true) {
+            sys_yield();
         }
         memcpy(nsipcbuf.pkt.jp_data, buffer, len);
         nsipcbuf.pkt.jp_len = len;
