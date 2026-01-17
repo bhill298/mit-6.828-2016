@@ -252,6 +252,7 @@ int e1000_rx_packet(void *data, uint16_t *len) {
         }
         uint16_t written_len = e1000_rx_desc_list[rx_head].len;
         if (written_len > *len) {
+            warn("%s: Buffer passed was too small\n", __func__);
             return -2;
         }
         // descriptor has been written to

@@ -470,6 +470,7 @@ sys_time_msec(void)
 
 static int
 sys_net_send(void *data, uint16_t len) {
+    pte_t *pte;
     if (len == 0) {
         // nothing to send
         return 0;
@@ -482,8 +483,12 @@ sys_net_send(void *data, uint16_t len) {
         return -E_INVAL;
     }
     for (uint32_t off = 0; off < len; off += PGSIZE) {
-        if (!page_lookup(curenv->env_pgdir, (unsigned char*)data + off, NULL)) {
+        if (!page_lookup(curenv->env_pgdir, (unsigned char*)data + off, &pte)) {
             warn("%s: data buffer unmapped", __func__);
+            return -E_INVAL;
+        }
+        else if (!(*pte & PTE_W)) {
+            warn("%s: data buffer not writable", __func__);
             return -E_INVAL;
         }
     }
@@ -496,13 +501,46 @@ sys_net_send(void *data, uint16_t len) {
 static int
 sys_net_recv(void *data, uint16_t *len) {
     int ret;
+    pte_t *pte;
+    uintptr_t len_end = (uintptr_t)len + sizeof(*len) - 1;
+    if (len_end >= UTOP) {
+        warn("%s: len pointer invalid", __func__);
+        return -E_INVAL;
+    }
+    if (!page_lookup(curenv->env_pgdir, len, &pte)) {
+        warn("%s: len pointer unmapped", __func__);
+        return -E_INVAL;
+    }
+    else if (!(*pte & PTE_W)) {
+            warn("%s: len pointer not writable", __func__);
+            return -E_INVAL;
+    }
+    // need to check the case where len straddles a page
+    if (PAGE_ALIGNED((uintptr_t)len) != PAGE_ALIGNED(len_end)) {
+        if (!page_lookup(curenv->env_pgdir, (void*)len_end, &pte)) {
+            warn("%s: len pointer end unmapped", __func__);
+            return -E_INVAL;
+        }
+        else if (!(*pte & PTE_W)) {
+            warn("%s: len pointer end not writable", __func__);
+            return -E_INVAL;
+        }
+    }
+    if (*len == 0) {
+        warn("%s: len was zero", __func__);
+        return -E_INVAL;
+    }
     if ((uintptr_t)data + *len >= UTOP) {
         warn("%s: data buffer invalid", __func__);
         return -E_INVAL;
     }
     for (uint32_t off = 0; off < *len; off += PGSIZE) {
-        if (!page_lookup(curenv->env_pgdir, (unsigned char*)data + off, NULL)) {
+        if (!page_lookup(curenv->env_pgdir, (unsigned char*)data + off, &pte)) {
             warn("%s: data buffer unmapped", __func__);
+            return -E_INVAL;
+        }
+        else if (!(*pte & PTE_W)) {
+            warn("%s: data buffer not writable", __func__);
             return -E_INVAL;
         }
     }
