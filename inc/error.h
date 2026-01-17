@@ -28,6 +28,7 @@ enum {
 
     // Network error codes
     E_QUEUE_FULL,
+    E_QUEUE_EMPTY,
 
     MAXERROR
 };

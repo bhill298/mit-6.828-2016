@@ -111,6 +111,17 @@ static void rx_init()
 
     // disable all interrupts for now
     e1000_ims_register ims = { 0 };
+    ims.txdw = 1;
+    ims.txqe = 1;
+    ims.lsc = 1;
+    ims.rxseq = 1;
+    ims.rxdmt0 = 1;
+    ims.rxo = 1;
+    ims.rxt0 = 1;
+    ims.mdac = 1;
+    ims.rxcfg = 1;
+    ims.phyint = 1;
+    ims.gpi = 0b11;
     e1000_reg(E1000_IMS) = ims.bits;
 
     // if using the Receive Descriptor Minimum Threshold Interrupt, the Receive Delay Timer (RDTR) register
@@ -132,8 +143,8 @@ static void rx_init()
 
     // allocate packet data pages
     for (int i = 0; i < ARRAY_SIZE(e1000_rx_packet_data_pages); i++) {
-        // no need to zero out
-        pp = page_alloc(0);
+        // contents will be copied to user, so needs to be zeroed out
+        pp = page_alloc(ALLOC_ZERO);
         if (!pp) {
             panic("Couldn't allocate physical memory for %s", __func__);
         }
@@ -142,10 +153,13 @@ static void rx_init()
     for (int i = 0; i < E1000_NUM_RX_DESCRIPTORS; i++) {
         // initialize address
         e1000_rx_desc_list[i].addr = PADDR(e1000_rx_data_addr(i));
+        // mark as not received
+        e1000_rx_desc_list[i].status.dd = 0;
     }
 
     // Program the Receive Control (RCTL) register with appropriate values and enable the receiver
     e1000_rctl_register rctl = { 0 };
+    // enable receiver
     rctl.en = 1;
     // disable jumbo frames
     rctl.lpe = 0;
@@ -222,4 +236,30 @@ int e1000_tx_packet(void *data, uint16_t len) {
     tx_tail = (tx_tail + 1) % E1000_NUM_TX_DESCRIPTORS;
     e1000_reg(E1000_TDT) = tx_tail;
     return 0;
+}
+
+int e1000_rx_packet(void *data, uint16_t *len) {
+    // return 0 on success, -1 if there is no packet to retrieve, -2 if the passed in length was not long enough
+    static uint16_t rx_head = 0;
+    // the RDH register cannot be reliably read from software, so in order to determine if a packet has been delivered
+    // to this descriptor's packet buffer, you'll have to read the DD status bit in the descriptor. If the DD bit is
+    // set, you can copy the packet data out of that descriptor's packet buffer and then tell the card that the
+    // descriptor is free by updating the queue's tail index, RDT. If the DD bit isn't set, then no packet has been
+    // received.
+    if (e1000_rx_desc_list[rx_head].status.dd == 1) {
+        if (e1000_rx_desc_list[rx_head].status.eop == 0) {
+            panic("Received unexpected jumbo frame\n");
+        }
+        uint16_t written_len = e1000_rx_desc_list[rx_head].len;
+        if (written_len > *len) {
+            return -2;
+        }
+        // descriptor has been written to
+        memcpy(data, e1000_rx_data_addr(rx_head), written_len);
+        *len = written_len;
+        rx_head = (rx_head + 1) % E1000_NUM_TX_DESCRIPTORS;
+        e1000_reg(E1000_RDT) = rx_head;
+        return 0;
+    }
+    return -1;
 }
