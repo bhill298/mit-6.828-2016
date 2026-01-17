@@ -194,5 +194,7 @@ struct PageInfo {
     uint16_t pp_ref;
 };
 
+#define CACHE_LINE_SIZE 64
+
 #endif /* !__ASSEMBLER__ */
 #endif /* !JOS_INC_MEMLAYOUT_H */
