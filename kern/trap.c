@@ -250,7 +250,6 @@ trap_dispatch(struct Trapframe *tf)
             cprintf("ethernet controller interrupt ?\n\n\n\n\n");
             break;
         default:
-            panic("UNHANDLED INTERRUPT %i\n", tf->tf_trapno);
             break;
     }
     // Unexpected trap: The user process or the kernel has a bug.
