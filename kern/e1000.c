@@ -2,6 +2,11 @@
 #include <kern/pmap.h>
 #include <inc/string.h>
 
+// in order from LSB to MSB 52:54:00:12:34:56
+const unsigned char e1000_mac_addr[6] = { 0x52, 0x54, 0x00, 0x12, 0x34, 0x56 };
+volatile uint32_t *e1000_bar0;
+#define e1000_reg(reg) e1000_bar0[(reg) / 4]
+
 static void tx_test() {
     // make E1000_DEBUG=TXERR,TX qemu
     const int to_send = 128;
@@ -24,6 +29,9 @@ static void tx_init()
 
     static_assert(sizeof(e1000_tx_desc) == 16);
     static_assert(sizeof(e1000_packet_data_page) <= PGSIZE);
+    static_assert(E1000_TDLEN_LEN % 128 == 0);
+    // since we allocate one page
+    static_assert(E1000_TDLEN_LEN <= PGSIZE);
 
     // allocate a region of memory for the transmit descriptor list
     // needs to be aligned on a paragraph (16-byte) boundary; it will be due to being page-aligned
@@ -36,12 +44,10 @@ static void tx_init()
     e1000_tx_desc_list = vp;
     e1000_reg(E1000_TDBAL) = (uint32_t)pp_pa;
     e1000_reg(E1000_TDBAH) = 0;
-    assert(E1000_TDLEN_LEN % 128 == 0);
-    // since we allocate one page
-    assert(E1000_TDLEN_LEN <= PGSIZE);
     // in bytes; must be multiple of 128; each descriptor is 16 bytes
     e1000_reg(E1000_TDLEN) = E1000_TDLEN_LEN;
     // ensure they are both 0 (should be initialized to 0 at startup)
+    // these are an index into the descriptor array
     e1000_reg(E1000_TDH) = 0;
     e1000_reg(E1000_TDT) = 0;
     e1000_tctl tctl = { 0 };
@@ -73,6 +79,97 @@ static void tx_init()
     }
 }
 
+static void rx_init()
+{
+    struct PageInfo *pp;
+    physaddr_t pp_pa;
+    void *vp;
+
+    static_assert(sizeof(e1000_rx_desc) == 16);
+    static_assert(E1000_RDLEN_LEN % 128 == 0);
+    // since we allocate one page
+    static_assert(E1000_RDLEN_LEN <= PGSIZE);
+
+    // allocate a region of memory for the receive descriptor list
+    // needs to be aligned on a paragraph (16-byte) boundary; it will be due to being page-aligned
+    pp = page_alloc(ALLOC_ZERO);
+    if (!pp) {
+        panic("Couldn't allocate physical memory for %s", __func__);
+    }
+    pp_pa = page2pa(pp);
+    vp = KADDR(pp_pa);
+    e1000_rx_desc_list = vp;
+
+    // When writing to this register, always write low-to-high. When clearing this register, always clear high-to-low.
+    e1000_rah_register rah = { 0 };
+    rah.addr = *(uint16_t*)&e1000_mac_addr[4];;
+    rah.flags.av = 1;
+    e1000_reg(E1000_RAL(0)) = *(uint32_t*)&e1000_mac_addr[0];
+    e1000_reg(E1000_RAH(0)) = rah.bits;
+    // initialize to 0, entries can be added to this table as desired.
+    e1000_reg(E1000_MTA) = 0;
+
+    // disable all interrupts for now
+    e1000_ims_register ims = { 0 };
+    e1000_reg(E1000_IMS) = ims.bits;
+
+    // if using the Receive Descriptor Minimum Threshold Interrupt, the Receive Delay Timer (RDTR) register
+    // should be initialized with the desired delay time.
+    // disable the interrupt for now
+    e1000_reg(E1000_RDTR) = 0;
+    // minimum delay between interrupts in 256 ns increments (disable for now)
+    e1000_reg(E1000_ITR) = 0;
+
+    // set up receive descriptor list pointer and length
+    e1000_reg(E1000_RDBAL) = (uint32_t)pp_pa;
+    e1000_reg(E1000_RDBAH) = 0;
+    e1000_reg(E1000_RDLEN) = E1000_RDLEN_LEN;
+    // head should point to the first valid receive descriptor and tail should point to one descriptor beyond the last valid
+    // tail should still point to an area in the descriptor ring (somewhere between RDBA and RDBA + RDLEN).
+    // This is because tail points to the location where software writes the first new descriptor.
+    e1000_reg(E1000_RDH) = 0;
+    e1000_reg(E1000_RDT) = E1000_NUM_RX_DESCRIPTORS - 1;
+
+    // allocate packet data pages
+    for (int i = 0; i < ARRAY_SIZE(e1000_rx_packet_data_pages); i++) {
+        // no need to zero out
+        pp = page_alloc(0);
+        if (!pp) {
+            panic("Couldn't allocate physical memory for %s", __func__);
+        }
+        e1000_rx_packet_data_pages[i] = KADDR(page2pa(pp));
+    }
+    for (int i = 0; i < E1000_NUM_RX_DESCRIPTORS; i++) {
+        // initialize address
+        e1000_rx_desc_list[i].addr = PADDR(e1000_rx_data_addr(i));
+    }
+
+    // Program the Receive Control (RCTL) register with appropriate values and enable the receiver
+    e1000_rctl_register rctl = { 0 };
+    rctl.en = 1;
+    // disable jumbo frames
+    rctl.lpe = 0;
+    // loopback mode disable
+    rctl.lbm = 0b00;
+    // 1/2 threshold size
+    rctl.rdmts = 0b00;
+    // ignore multicast offset
+    rctl.mo = 0;
+    // enable broadcast packets
+    rctl.bam = 1;
+    // set packet size to 2048 (1/2 page size)
+    rctl.bsize = 0b00;
+    rctl.bsex = 0;
+    // strip the ethernet crc
+    rctl.secrc = 1;
+    e1000_reg(E1000_RCTL) = rctl.bits;
+}
+
+void flush_pending_descriptors() {
+    // write FPD field
+    e1000_reg(E1000_RDTR) = e1000_reg(E1000_RDTR) | (1<<31);
+}
+
 int e1000_attach(struct pci_func *pcif)
 {
     // this sends the pci command to start the device at the bus:dev.fn
@@ -91,6 +188,7 @@ int e1000_attach(struct pci_func *pcif)
     assert(e1000_reg(E1000_STATUS) == 0x80080783);
 
     tx_init();
+    rx_init();
 
     // > 0 indicates success (the return value itself is unused)
     return 1;
