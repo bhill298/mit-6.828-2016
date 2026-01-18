@@ -1,0 +1,4 @@
+All pass:
+./build.sh && ./barrier 1
+./build.sh && ./barrier 2
+./build.sh && ./barrier 4

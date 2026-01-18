@@ -1,0 +1,6 @@
+Part one:
+see commit 684062 in ~/mit_os_6.828/xv6-public (edited syscall.c:syscall)
+
+Part two:
+Add date syscall with commit 3fec3a in ~/mit_os_6.828/xv6-public
+Didn't add dup2 syscall, looked too annoying (allocating a new fd with a preset fd was the main annoyance)

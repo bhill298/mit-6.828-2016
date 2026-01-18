@@ -1,0 +1,112 @@
+The early boot process can be found in boot/boot.S, which includes the file inc/mmu.h
+
+Enable A20
+Address line 20 (bit 20) is hard set to 0 by default due to compatibility reasons (https://en.wikipedia.org/wiki/A20_line).
+    Basically, 16-bit addresses, early computers used segmentation (segment is shifted by 4) to get 20 bits of address space (or 1MB).
+    Some older programs relied on behavior where exceeding the max linear address would wrap around to address 0 in real mode. (bit 20, while possible to be set during linear address calculation, is discarded; 0xffff<<4 + 0xffff is a 21-bit number)
+    When larger address spaces were introduced, now there was an actual A20 line (bit 20, or the 21st bit with the first bit starting from 0). So for backwards compatibility, this bit is now hard set to 0 in 16-bit real mode.
+    The way this hack works is by setting a logic gate on line A20 between the CPU and system bus (Gate-A20, originally connected to the 8042 keyboard controller), which can be toggled in software.
+On newer systems, there is something called "fast A20 gate", where you can do the following to quickly enable A20:
+in al, 0x92 # read from 0x92 into al (1 byte)
+or al, 2 # or the current value with 2
+out 0x92, al # write the new value in al to port 0x92
+But in the JOS boot file, it follows a more complex procedure where it uses the IO port of the keyboard controller (0x64 is the command port for the PS/2 controller; 0x60 is the output port).
+    At the start, we wait for the status register on the PS/2 controller (bit 1, state of the input buffer) to be 0, which means we can write to the data port.
+    Then, we write 0xd1 to the command port to indicate we're doing a write. This is a PS/2 controller command indicating we're writing the next byte to the controller output port.
+    Then, we once again wait to make sure it's not busy.
+    Finally, we write the 0xDF next byte to the output port (0x60) to indicate we want to enable A20. (We'd send 0xDD to disable it).
+
+GDT/segmentation
+When we switch to protected mode, we need to enable segmentation and set up the GDT (global descriptor table) to do this. The initial setup just translates addresses directly to real addresses.
+The GDT is a series of 8-byte entries (which must be 4-byte aligned). The first entry is generally all 0 (the NULL segment) by convention, but you can set it to whatever you want. Accessing this segment is an exception.
+    Each entry is a segment descriptor, and the entries are messed up in that some parts are chopped up and inserted between other bits. Its layout is below:
+    See https://en.wikipedia.org/wiki/Segment_descriptor
+    (remember, this is little endian, so the byte order will be reversed if inserted in chunks): The lowest 16 bytes are the lowest 16 bytes of the limit, followed by the lowest 16 bytes of the base address.
+    Then, we have the next 8 bits of the base address (16-23), then the 4 type bits (indicate code vs writable/non-writable data segment, also contains accessed bit)
+        bit 0, if set, is executable (code segment)
+        bit 1, if set, indicates a conforming code segment, which means this can be called from less-privileged levels (if bit 11 set), otherwise indicates an expand down segment (for e.g. expanding stacks, expands down from offset DOWN to base-limit, not up to base+limit)
+        bit 2, if set, indicates this is readable (for executable segments) or writable (for non-executable segments)
+        bit 3, if set, indicates this segment has been accessed (set by hardware when the segment is accessed by an instruction; can be cleared by software) 
+    The next bit indicates "S" or system segment: if 0, this is a system segment (e.g. Task State Segment), if 1, this is a normal code/data segment
+    The next 2 bits indicate the DPL/descriptor privilege level, indicating the privilege level of the segment from 0 (highest) to 3 (lowest)
+    The next bit indicates (P)resent, which if 1, means this segment is valid and can be accessed
+    Then we have the next 4 bits of the limit (16-19)
+    The next 4 bits indicate flags
+        bit 0 is reserved
+        bit 1, if set, indicates long mode (this is reserved and should always be ignored in 32-bit)
+        bit 2, if clear defines a 16-bit segment, otherwise if set defines a 32-bit segment
+        bit 3 is granularity; if clear, the limit is in bytes, if set it's in 4KB pages (meaning the effective limit is 20+12=32-bits)
+    The 32-bit base indicates the base (start address) of the segment and the 20-bit limit indicates the last accessible address in this segment (base has to be less than limit, or greater than limit if expand down set)
+A 16-bit segment register is used to select a segment from the GDT.
+    The bottom 2 bits indicate the CPL/ring of the selector (ring 0 is highest, 3 lowest privilege).
+    Bit 2 is the "TI" bit specifying whether to use the GDT (0) or the current LDT, or Local Descriptor Table (1)
+    The Remaining 13 bits (for a total of 8192 segment descriptors) are used to index into the GDT; entry 0 is never valid, but index 1, 2, ... indicate those slots in the GDT, as if it were an array of 8-byte entries.
+You simply move into the segment you want to set it, but for the code segment, we have to do a jmp to set the segment (ljmp seg, tgt_addr)
+lgdt takes the address of the gdtdesc, which is a 6-byte location containing the 2-byte size (in bytes, - 1 of the actual size) of the gdt then the 4-byte address of the gdt.
+Taken altogether: if we look at inc/mmu.h and SEG, as used in boot.S, the gdt creates a NULL segment, code segment, and data segment (which is also used for stack). Then, we set up the gdtdesc (the size is 8 * 3 - 1 = 23), which we load with lgdt.
+    In particular, note the maco SEG, which sets up the base and limit and type bits (executable and writable for code, writable for data).
+    0x90 is used to set S=1 (code/data segment), DPL=0 (ring 0), P=1 (present)
+    0xc0 sets G=1 (page granularity to make the limit the entire 32-bit address space), DB=1 (32-bit segment)
+    Also note that for this macro, lim is treated as a 32-bit address and shifted since it's actually a page granularity in the GDT
+
+Jump to C and stack setup:
+Finally, we jump to bootmain in C. At this point the stack (esp) points to the start of this code (the start symbol). Since the entire address space is both valid code and data, this works. It also grows downward into lower addresses away from the code.
+The BIOS starts us at physical address 0x7c00, so we have plenty of stack space for our minimal boot code to use in the low memory region (approx 30KB).
+Note that the BIOS loads our boot code from the boot sector, which is the first 512 bytes from the disk.
+You can see this with: `tmp=$(mktemp) && dd count=1 if=obj/kern/kernel.img of=$tmp && objdump -b binary -D -mi386 $tmp && rm $tmp`
+Also see boot/Makefrag.
+
+Memory layout:
+We read the kernel elf object in main.c to address 0x10000, then we use this to copy its code to where it wants to be loaded
+The elf object for the kernel gets its addresses from the linker script in kern/kernel.ld; We load the kernel to physical address 0x100000 based on the load address, however, the link address is based off KERNBASE at 0xF0000000 -> 0xF0100000 (code start)
+That's what the _start = RELOC(entry) line is about; we want the call to ELFHDR->e_entry in main.c to go to the correct physical address since virtual memory has not been set up yet (e_entry is virtual/link-address based)
+(link address is addresses from the view of the binary file, load addresses is what the header says to load it at/where it actually executes in memory)
+
+Kernel boot:
+Starts in kern/entry.S
+This instruction sets memory address 0x472 to tell your BIOS that you want to do a warm reboot on next reboot -- restart without powering down; 0 is cold reboot (https://askubuntu.com/questions/195851/reboot-ubuntu-without-going-through-the-bios-post)
+movw    $0x1234,0x472           # warm boot
+We then load the CR3 lowest level page table from the symbol entry_pgdir defined in kern/entrypgdir.c
+Then, we set the CR0 register bits for protected mode, paging (which now uses CR3 for address translation), and write protect (means we can't write to readonly pages in ring 0)
+Now, with paging enabled, we can jump to the proper virtual address for the next part just after KERNBASE
+Set up the stack to point to bootstacktop with size KSTKSIZE, and reset the base pointer to 0, which indicates the final (ending) stack frame in kernel init; Now we call into i386_init in kern/init.c
+Now, this sets all the uninitialized data from the ELF to 0 (the extern edata symbol comes from the loader, defined in kern/kernel.ld), completing the loading process. Now actual C code can run.
+
+Page tables:
+32-bit without PAE (we're not using PAE) uses two page levels with 1024 entries each (each entry is 32-bits, so 1 page total of entries); page directory (L2) and page table (L1)
+Each index into a page table entry is 10 bits; a byte index to a page is 12 bits; this adds up since we have two levels and 32 total address bits: 12 + 12 + 10 = 32
+The vaddr space at the start is mapped so that that [0x00000000, 0x00400000) maps to itself (vaddr = paddr) and [0xf0000000, 0xf0400000) maps to the same physical address space as the first range
+The upper half is kernel space while the lower is userspace; the upper half has write permissions to the page tables so the lower half cannot modify the page tables
+The kernel is loaded to physical address 0x100000, offset from the virtual address of the kernel base at 0xF0000000
+We store the first level of the page table in entry_pgdir, which gets loaded into cr3 (note we relocate it with the macro to get the physical address). The entry_pgtable is the next level, which is also referenced by physical address in the pgdir.
+Note that we map two sets of 4MB of memory, which requires to page directory entries each pointing to a full page table. A full page table maps 4MB of memory (1024 entries, 4KB each).
+The page directory is all null, except for entry 0 which maps VAs [0, 4MB]. This entry has the present bit but no writable bit, indicating this view of memory can't write the page tables.
+Then, entry KERNBASE>>22 (each entry in the pgdir maps 22 bits or 4MB of space, so to map an address range starting from an addr, we map entry addr>>22) maps the same way, but this has the writable bit, so this can write to the page table entries.
+Each page table maps to memory that is both present and writable all the way down, mapping directly to the corresponding phys addr (entry 0 goes to phys addr 0, entry 1 goes to 0x1000, etc.).
+
+Console init:
+Console init starts in kern/console.c:cons_init, which is split into three parts
+(note: the in functions receive input from an I/O port and return it, while the out functions write out port, data and return nothing; when accessing a particular register for a port, the port address for that register is the port number+reg offset added together)
+cga_init:
+cga = Color Graphics Adapter
+First, we define the graphics output buffer to a predefined offset from the start of the kernel, stored in CGA_BUF, store its previous value, then write 0xA55a to it and read it back (then reset it to the previous value). If this fails, we assume CGA doesn't exist and try the monochrome offset instead.
+Also depending on the above result, we set the global 6845 (referring to the Motorola 6845 display controller) for the I/O address of the display controller.
+Then, we write 14 to the display controller to thet the high byte of the curosr location, stored in register 1. Then repeat the process, this time writing 15 and reading from the same register 1 to get the low byte of the cursor location.
+The crt_buf global is set to the output buffer offset we extracted earlier, and the crt_pos is set to the position extracted from the registers. This ends the cga_init.
+kdb_init:
+(this is currently blank)
+serial_init:
+This inits serial port COM1 (I/O port 0x3f8); see https://en.wikipedia.org/wiki/COM_(hardware_interface)
+First we write 0 to FIFO control register, register 2 to turn off FIFO
+Then, we set the speed to 115200 baud (I think?) by writing the divisor latch access bit to the line control register, then setting the low and high bytes of the divisor latch
+Then the port is configured to have 8 data bits and 1 stop bit with no parity, while also disabling the divisor latch access bit since we're done setting the baud rate; once again writing to the line control register
+Then, the 0 is written to the modem control register to disable it, and 1 is written to the interrupt enable register to enable interrupts when data is received
+Finally, we read the line status register (register 5), to check if serial is connected; if it returns 0xff, then serial isn't connected and we indicate this with the serial_exists flag
+Then, we read the interrupt ID and receive buffer registers and discard the contents to clear the buffer and any interrupts
+
+Console writes:
+The amount of columns and rows are hard-coded to 80 and 25 respectively, with the size (max number of characters) being 80 * 25.
+Each character is a 16-byte value, thus the buffer is a 16-byte array. The bottom byte is the character, while the top byte is color (0x07 is black and white, which is defaulted to if it's set to 0x00).
+When a write occurs, we write a character to the buffer (crt_buf) then advance the position (crt_pos).
+If the current position exceeds the max number of characters, we copy everything except the first row to the start of the buffer, then write black and white spaces to the bottom, effectively removing the top row from the buffer and creating a new blank row at the bottom. Then we move the cursor back to the start of the last line.
+Then, we move the blinking cursor to the current updated cursor position. The procedure is the same as in cga_init where we read it, but we write to the high and low cursor registers instead of reading them.

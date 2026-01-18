@@ -1,0 +1,10 @@
+What I needed to get it to work on a more modern system:
+- apply the diff 6.828-qemu.diff
+- Then configure with ./configure --disable-werror
+
+Diff was applied to this commit (from the repo https://github.com/mit-pdos/6.828-qemu):
+commit d531b1b1d6b7696dfd9695c1d560e3df53e615c5 (tag: 2.3.0, origin/master, origin/HEAD)
+Author: Lef Ioannidis <elefthei@mit.edu>
+Date:   Thu Sep 6 22:11:54 2018 -0400
+
+    Apply OSX fixes, test first on linux

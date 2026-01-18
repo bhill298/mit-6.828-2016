@@ -1,0 +1,7 @@
+Part One:
+Implemented as part of the commit in the next part
+The crash occurs because the page is never marked present in the allocator (and hasn't been allocated backing physical memory).
+The virtual memory access in the userspace process thus faults, and since we haven't edited the fault code to handle our lazy allocation, the kernel just treats it as an invalid access.
+
+Part Two:
+Added with commit 2bd8a0, handling some of the conditions the challenge at the bottom indicated (maybe all? did at least basic checks). Added new preprocessor flag to enable: LAZY_MEM_ALLOCATION.

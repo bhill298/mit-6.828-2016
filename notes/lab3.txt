@@ -1,0 +1,73 @@
+https://pdos.csail.mit.edu/6.828/2016/labs/lab3/
+./grade-lab3 to check things; the usual make qemu to launch, make qemu-gdb to debug
+you can run a particular user program with `make run-x` (e.g. make run-divzero)
+
+Part A:
+Exercise 1 - done (check_kern_pgdir() succeeds)
+
+Exercise 2
+env_init done
+env_setup_vm done
+region_alloc done
+load_icode done
+env_create done
+env_run done
+
+r = -E_NO_MEM
+panic("%e", r) // description of an error code (here: out of memory); defined in lib/printfmt.c
+
+Exercise 3: read https://pdos.csail.mit.edu/6.828/2016/readings/i386/c09.htm
+https://pdos.csail.mit.edu/6.828/2016/readings/i386/s09_01.htm
+https://pdos.csail.mit.edu/6.828/2016/readings/i386/s09_08.htm
+https://pdos.csail.mit.edu/6.828/2016/readings/i386/s09_10.htm
+
+Exercise 4:
+trapentry.S
+trap_init()
+trap()
+_alltraps
+
+define _alltraps in kern/trapentry.S (push values onto stack to make the stack look like a struct Trapframe {pusha(l) instr}, load GD_KD int %ds and %es, pushl %esp to pass a pointer to the Trapframe as an arg to trap, call trap())
+	will push eax, ecx, edx, ebx, esp, ebp, esi, edi in that order (esp is the stack when the instruction is called)
+modify trap_init() in kern/trap.c to initialize the idt to point to each of the entries in trapentry.S (use SETGATE macro)
+Run grade to succeed on divzero, softint, and badsegment tests **done**
+
+Questions:
+1. What is the purpose of having an individual handler function for each exception/interrupt? (i.e., if all exceptions/interrupts were delivered to the same handler, what feature that exists in the current implementation could not be provided?)
+We need to push the vector number (set on the stack in tf_trapno in Trapframe) so we know which trap to handle, since the hardware doesn't provide this.
+We also need to differentiate between traps that push an error code on the stack and those that don't.
+In the latter case, we push a dummy value of 0 on the stack so the tf_err field in Trapframe is set correctly when we pass it to the trap function.
+If we pointed directly to _alltraps, then none of this could happen.
+2. Did you have to do anything to make the user/softint program behave correctly? The grade script expects it to produce a general protection fault (trap 13), but softint's code says int $14. Why should this produce interrupt vector 13? What happens if the kernel actually allows softint's int $14 instruction to invoke the kernel's page fault handler (which is interrupt vector 14)?
+Attempting to call a page fault handler directly from usermode creates a general protection fault, since we set the dpl for that trap in the idt to 0. Usermode is in ring 3 so it fails.
+If we allow usermode to invoke arbitrary vectors, the execution state might not be what is expected. The error code and the faulting address in CR2 won't be provided like what happens normally during a page fault.
+
+Part B:
+Exercise 5:
+trap_dispatch() - modify to dispatch page faults to page_fault_handler()
+succeed on faultread, faultreadkernel, faultwrite, and faultwritekernel tests
+DONE
+
+Exercise 6:
+succeed on breakpoint
+DONE
+
+3. The break point test case will either generate a break point exception or a general protection fault depending on how you initialized the break point entry in the IDT (i.e., your call to SETGATE from trap_init). Why? How do you need to set it up in order to get the breakpoint exception to work as specified above and what incorrect setup would cause it to trigger a general protection fault?
+It will fail if you set the dpl 0 to. When the user tries to fire interrupt 3, since the dpl is 0 and it's currently in ring 0, it will trigger a general protection fault.
+4. What do you think is the point of these mechanisms, particularly in light of what the user/softint test program does?
+So users can't call random ivt entries to enter into the kernel without the expected state, which is set by the hardware.
+
+Exercise 7:
+SYCALL int 48: syscall # in %eax, up to five arguments in %edx, %ecx, %ebx, %edi, and %esi, return value comes back in %eax. See lib/syscall.c
+testbss now passes
+
+Exercise 8:
+hello test now passes
+
+Exercise 9:
+buggyhello works as described
+I don't see the crash described in user/breakpoint, so I can't debug it
+
+Exercise 10:
+evilhello works
+buggyhello2 is failing; fixed by getting the failing address output exactly how it wanted

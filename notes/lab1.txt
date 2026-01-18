@@ -1,0 +1,146 @@
+the labs all use a common git repo (can be found in lab 1 instructions at https://pdos.csail.mit.edu/6.828/2016/labs/lab1)
+run `make grade` to run tests and get a score, this is useful to make sure you've done exercises that have a make grade part correctly. make grade will compile the kernel for you, so you don't have to do that manually.
+run `make qemu` to execute qemu with the current bootloader/kernel (-fno-pic had to be added to CFLAGS in the makefile make it run)
+	quit qemu by exiting screen grab with Ctrl-alt then Ctrl-a x
+	to debug, do `make qemu-gdb` then `make gdb`
+handy layout of x86 physical address space https://pdos.csail.mit.edu/6.828/2016/labs/lab1/#The-PC-s-Physical-Address-Space
+
+Lab 1
+Part 1
+QEMU comes with its own bios (SeaBIOS), which starts executing at the top of the ROM physical address section (0x000f0000-0x000fffff) at 0x000ffff0
+	If you break at the start of the bios, note how it immediately jmps back to an earlier address, we couldn't do much with just 16 bytes of space where we start at the end of the ROM section.
+	The gist of what the BIOS does is initialize the PCI bus and other important devices then searches for a bootable device (hard drive, CD, floppy) and transfers control to it after reading the boot loader.
+		It copies the first (boot, where the boot loader resides) sector of the device, 512B, loads it at 0x7c00 (CS=0, IP=7c00), and jumps to it (in reality, sector sizes these days can be 4KB or more)
+		The standard for booting from CDs is similar but a bit more complicated --  see https://pdos.csail.mit.edu/6.828/2016/readings/boot-cdrom.pdf
+In real mode, segmenting works like: physical addr = 16 * segment + offset, which gives 1MB (20 bits) for 16-bits of address space. 16 is a left shift of 4 bits (or 1 hex digit).
+	The CS register holds the code segment and is combined with IP to get the current address for code execution.
+
+Part 2
+Due to the way disks are loaded, our boot loader must fit in 512 bytes. It is split between boot/boot.S and boot/main.c.
+	It switches to protected mode (real mode is limited to 1MB physical addresses; protected mode can be 32 bit not just 16).
+	Then it reads the kernel from the disk via IDE device registers with I/O instructions.
+`symbol-file obj/boot/boot.out` in gdb is useful to get symbols, making it easier to read through the assembly, then switch to `symbol-file obj/kern/kernel` once it jumps to it
+	NOTE: since the segment registers among other things are changing under gdb, the output of e.g. x/i may not be correct for what it will be when you get there (gdb updates as it goes)
+boot process: boot/boot.S -> boot/main.c -> kern/entry.S -> kern/init.c
+
+At what point does the processor start executing 32-bit code? What exactly causes the switch from 16- to 32-bit mode?
+	At the start of stage 1 of the bootloader in boot.S, we switch to protected mode then jump into 32-bit code after setting the code and data segment registers and GDT.
+What is the last instruction of the boot loader executed, and what is the first instruction of the kernel it just loaded?
+	Depends on how you define the boundary. I consider the entry and entry kernel code to be a second stage bootloader, so I would say the bootloader ends when we call i386_init in kernel/entry.S.
+Where is the first instruction of the kernel?
+	In kernel/init.c. The instruction enbr32 in i386_init at memory address 0xf0100098.
+How does the boot loader decide how many sectors it must read in order to fetch the entire kernel from disk? Where does it find this information?
+	In bootmain in boot/main.c, we read the ELF header from the first page (4KB) on the disk.
+        This header contains a series of program header objects, indicated in the header as an offset from the start of the header + the number of headers.
+	Each of the program headers contain the offset into the disk to be read from, the size of the header, and the physical address in memory they should be stored.
+
+Exercise 6:
+[w/ `symbol-file obj/boot/boot.out`]
+at 0x7c00 (start of bootloader), it's all 0
+at 0x7d25 (start of bootmain), it's still all 0
+at 0x78d1 (disas bootmain to find) where it calls into the kernel, it's now the following:
+0x1badb002
+0x00000000
+0xe4524ffe
+0x7205c766
+0x34000004
+0x0000b812
+0x220f0011
+0xc0200fd8
+
+Find modification with `awatch *0x00100000`, this instructs gdb to break whenever this is read/written
+This takes us to a modification inside readsect, where it's reading into the provided pa of 0x00100000
+    The arguments listed in gdb are wrong. We can see the correct arguments by looking at the stack.
+    We can see if we do objdump -x on obj/kern/kernel the first program header is has a paddr of 0x00100000
+    The values are the start of the actual contents of that section (we can see this with xxd obj/kernel/kernel.img @offset 0x1200 in little endian)
+
+
+Part 3
+32-bit (without PAE) uses two page levels containing 1024 entries each: page directory (L2) and page table (L1)
+    Each index into the tables thus uses 10 bits, with each entry being 32 bits (4 bytes). Pages are 4KB and so use 12 index bits (10 + 10 + 12 = 32)
+    The total 32-bit address space can thus be mapped: 1024 * 1024 * (4 * 1024) = 2^32. Each page table maps 4MB of space.
+    The page table initial state is defined in kern/entrypgdir.c w/ some constants in inc/mmu.h
+We're going to map the vaddr space as follows to start: 4MB 	
+Note that from the code, only the upper half (the kernel's view) has write permissions, so accesses from the lower half cannot modify the page table.
+Finally, note that the PDEs point to paddr `entry_pgtable - KERNBASE`, effectively removing the '0xf' part of the address and getting the PT physical address
+    (remember the kernel is loaded at 0x100000, so this will get its physical address relative to this location that it gets copied to)
+
+Exercise 7:
+instr is at 0x100025 (it's not 0xf0100025 because before executing this, paging isn't enabled yet)
+before stepi f0100000 is all 0, while 00100000 is where the kernel boot code is
+after, now they are both the same thing (because of how it handles symbols, gdb only has labels for the 0xf... portion)
+the 0xf010002f, %eax; jmp *%eax (to the symbol relocated in entry.S) would fail, since the addr constant would not map properly
+
+Exercise 8:
+In lib/printfmt.c:vprintfmt case 'o'
+
+1.
+The printf code defines a generic way to print onto a console, taking in a function pointer to a
+cputchar function which takes a character and appends it to the console. The console code provides
+this definition, which the printf code uses.
+2.
+The purpose of the CRT_SIZE line is to move to the next row when the console screen is filled (move contents up, print on new line at the bottom)
+3.
+fmt points to the format string (first arg) while ap points to the first vararg (x) both of which will lie on the stack
+(may not be exact, didn't double check)
+basically vcprintf(fmt, ap) is called, putch (which calls cons_putc) is called on each non-escaped char. When we hit e.g.
+'%d' we call va_arg on ap of the type (in this case, signed int given by 'd') then putch outputs
+each character in the string specified by that type read from the varargs list as as string.
+4.
+It outputs He110 World, basically 0xe110 is decimal 57616 and &i interpreted as an ascii string is rld\0. If in big endian, i = 0x726c6400.
+5.
+It just grabs garbage after 3 on the stack. If this were to go on long enough, could result in a segfault.
+6.
+current convention:
+fun(x, y, z) -> push z; push y; push x (in other words, from lowest to highest address, x y z)
+proposed convention
+fun(x, y, z) -> push x; push y; push z (in other words, from lowest to highest address, z y x)
+The propblem is that before we knew where the first arg was and could parse the format string then
+just crawl up the stack to fetch the rest. Now, we know where the LAST arg is and need to find the
+fmt string. Thus, we'd have to change the interface to also pass the size of varargs to find the
+format str (we CANNOT due to the ISO standard pass the fmt string last instead, since nothing can
+follow varargs). Alternatively, we could pass a dummy variable to grab the varargs start from and
+require the last arg is the fmt string.
+
+
+Exercise 9:
+The stack is first initialized in the bootloader in boot.S with `movl $start, %esp`, then in the
+kernel in entry.S with `movl $(bootstacktop), %esp`.
+00007c00 g .text 00000000 start
+f0108000 g .data 00000000 bootstack
+Space is reserved by the kernel in entry.S by `.space KSTKSIZE` in the .data section (the .space
+assembler directive allocates memory), defined in memlayout.h as 8*PGSIZE = 32KB and the stack
+pointer points to the "top" (highest address) since the stack grows towards lower addresses. Space
+is allocated below the bootstack variable, after which bootstacktop is defined to point to the end
+of that allocated space.
+NOTE: by convention, ebp points to the old saved ebp of the current stack frame, below which is the
+return address.
+[low]
+{currrent function}
+<-----ebp
+old ebp
+<-----ebp+4
+RA
+<-----ebp+8
+arg1
+arg2
+arg3
+{previous function}
+[high]
+
+
+Excercise 10:
+b *0xf0100040
+It pushes ebp, then ebx, then allocates 0xc memory for the stack frame, a total of 20 bytes (5
+32-bit words).
+
+Exercise 11:
+Implement a backtrace by editing mon_backtrace in kern/monitor.c, then in the same file edit the
+Command commands[] array to add a 'backtrace' kernel command. See the lab page for the expected
+format. read_ebp in inc/x86.h and cprintf will be useful here.
+Make sure read_ebp is called after the function prologue in mon_backtrace or else the stack trace
+will be incomplete (may happen due to optimizations).
+kern/entry.S inits the base esp to 0 so we can terminate back traces properly `movl $0x0, %ebp`.
+
+Excercise 12:
+Now add symbols to the backtrace. debuginfo_eip() will have to be completed for this.

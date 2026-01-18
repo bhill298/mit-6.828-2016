@@ -1,0 +1,29 @@
+The first function i386_init calls is cons_init to set up the console, which enables cprintf to the console for debugging.
+This has 3 parts: cga_init kbd_init and serial_init
+
+cga_init finds the CGA (color graphics adapter) video buffer at physical address 0xB8000 and tries to write 0xA55A to it.
+If it succeeds, then it resets what it wrote and determines it should use I/O address (addr_6845) CGA_BASE=0x3D4 and set the cursor pointer to the CGA buffer.
+If it fails, then it falls back to mono, setting the I/O address to MONO_BASE=0x3B4 and sets the cursor position to the monochrome display buffer, 0xB0000.
+Then we say we want to read the 16-bit cursor location one byte at a time, storing it in crt_pos. The buf is stored in crt_buf (a unit16_t pointer).
+
+kbd_init calls cons_intr with the callback kbd_proc_data to drain the kbd buffer so QEMU will generate interrupts for new keyboard input.
+cons_intr gets a character from proc until it's != -1, storing each character in cons.buf, wrapping around when it fills up.
+kbd_proc_data reads characters from the keyboard by (via I/O instructions):
+checking the keyboard status port for data (if no data or mouse data, return -1 to indicate no more data)
+Then, we read the data from the keyboard data port. Doing various processing and bit twiddling based on its contents, returning the final result.
+Then we call irq_setmask_8259A (referring to the intal 8259 PIC, connected in addition to the LAPIC). This enables keyboard interrupts (IRQ_KBD)
+
+serial_init communicates with the serial controller via I/O commands; it turns off FIFO mode, sets the speed, sets 8 data bits 1 stop bit and parity off, disabled modem control, and enables receive interrupts.
+THen it clears overrun messages and interrupts. Based on the input command return on the line status register, we can determine if the serial port exists. We indicate this with the global serial_exists.
+Notably, IRQ_SERIAL doesn't seem to be set amywhere like IRQ_KBD is. (maybe it's unused? or non-configurable?); pic_init sets IRQ_OFFSET for the 8259A
+
+cprintf flows to vprintfmt, which writes characters via cons_putc. This calls serial_putc, lpt_putc, and cga_putc
+serial_putc waits for TXRDY on the serial line, then writes the character to the tx line
+lpt_putc (parallel port) seems to do a similar process with I/O instructions, although all the values are hard-coded
+cga_putc (for the console/color graphics adapter) refers to the previously stored crt_buf (maps to the video buffer) and crt_pos.
+The upper byte refers to the color of the character (why it's a 16-bit array), and defaults to 0x07, which is black and white.
+If it's a newline character, it jumps to the next column then goes to the start of the column (carriage return does only the latter). Tab puts 5 spaces.
+Otherwise, it writes the 16-bytes character + color to the crt_buf and advances the position. If we hit the end, we make a new empty line at the bottom and copy everything else up a row.
+Then, we update crt_pos to be the actual blinking cursor on the display.
+
+Note that it uses the standard 80x25 text terminal standard size.

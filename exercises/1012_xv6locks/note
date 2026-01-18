@@ -1,0 +1,63 @@
+Question 1:
+ Make sure you understand what would happen if the kernel executed the following code snippet:G
+
+  struct spinlock lk;
+  initlock(&lk, "test lock");
+  acquire(&lk);
+  acquire(&lk);
+
+Answer:
+The lock would be held forever and would stall on the second call.
+
+
+Question 2:
+Let's see what happens if we turn on interrupts while holding the ide lock. In
+iderw in ide.c, add a call to sti() after the acquire(), and a call to cli()
+just before the release(). Rebuild the kernel and boot it in QEMU. Chances are
+the kernel will panic soon after boot; try booting QEMU a few times if it
+doesn't.
+
+Answer:
+It took several tries, but I got it to panic with: lapicid 3: panic: acquire with the following backtrace
+80104661 801021f7 80105b3b 80105964 80100191 80101ada 80106dd3 80100bae 801055f8 80104abd
+(see kernel.asm or gdb)
+Line 29 of "spinlock.c" starts at address 0x80104654 <acquire+164> and ends at 0x80104670 <release>.
+Line 111 of "ide.c" starts at address 0x801021f7 <ideintr+23> and ends at 0x80102204 <ideintr+36>.
+Line 81 of "trap.c" starts at address 0x80105b3b <trap+267> and ends at 0x80105b40 <trap+272>.
+Line 21 of "trapasm.S" starts at address 0x80105964 <alltraps+21> and ends at 0x80105967 <trapret>.
+Line 103 of "bio.c" starts at address 0x80100188 <bread+184> and ends at 0x80100194 <bread+196>.
+Line 470 of "fs.c" starts at address 0x80101ac0 <readi+96> and ends at 0x80101ae7 <readi+135>.
+Line 213 of "vm.c" starts at address 0x80106dc1 <loaduvm+113> and ends at 0x80106dfa <loaduvm+170>.
+Line 56 of "exec.c" starts at address 0x80100b92 <exec+274> and ends at 0x80100bb5 <exec+309>.
+Line 419 of "sysfile.c" starts at address 0x801055ec <sys_exec+220> and ends at 0x80105610 <sys_pipe>.
+Line 199 of "syscall.c" starts at address 0x80104abb <syscall+43> and ends at 0x80104ad0 <syscall+64>.
+
+It panics on the acquire(&idelock), because we call acquire while the cpu is
+already holding the lock. An idle interrupt (trap T_IRQ0 + IRQ_IDE -> ideintr) occurs while the lock is
+held. When it tries to acquire the lock, it sees the lock is already held and
+panics. Disabling interrupts prevents this.
+
+
+Question 3:
+Now let's see what happens if we turn on interrupts while holding the
+file_table_lock. This lock protects the table of file descriptors, which the
+kernel modifies when an application opens or closes a file. In filealloc() in
+file.c, add a call to sti() after the call to acquire(), and a cli() just
+before each of the release()es. You will also need to add #include "x86.h" at
+the top of the file after the other #include lines. Rebuild the kernel and boot
+it in QEMU. It will not panic. 
+
+Answer:
+This lock is only acquired in filealloc, filedup, and fileclose, which are not
+called by interrupts. Thus not disabling interrupts for these calls doesn't
+cause the issue from the previous question.
+
+Question 4:
+Why does release() clear lk->pcs[0] and lk->cpu before clearing lk->locked? Why not wait until after?
+
+Answer:
+Because if done in the opposite order, there would be a race condition. Another
+cpu waiting to acquire the lock could write values to pcs (pointer to the call
+stack) and cpu (currently holding cpu) before the releasing one clears them,
+then they would immediately be cleared by the releasing cpu. Which would make
+those values incorrect for the cpu that just acquired the lock.

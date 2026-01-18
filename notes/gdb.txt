@@ -1,0 +1,23 @@
+break file:line
+break *0xdeadbeef
+i stack (stack trace)
+i frame (current stack frame)
+i args (current call args)
+x/<type> <addr>
+	x/Nx <addr> prints n words (2 bytes) from x
+$reg (refer to a register)
+i reg (show all regs)
+c (continue)
+frame (show current source line and call arguments)
+print <var> (print value of variable)
+list [file:line/*addr/func] (show code around current line or at specified line)
+disas (show disassembly for current function)
+finish (run until stack frame returns)
+# append i to do on assembly level
+step [count] (step to next source line)
+next [count] (step but don't enter function calls)
+until [loc] (step until next instruction, useful for skipping over a branch to exit a loop, or until the specified location)
+info line *0x<addr> (show file:line info for address)
+
+for gdb to debug the qemu target (e.g. in the boot xv6 hw) do: `make qemu-gdb` OR `make qemu-nox-gdb` then 'target remote localhost:26000'
+    the .gdbinit file in the lab directory will do this for you (may have to add an add-auto-load-safe-path in your .gdbinit in your home directory)	

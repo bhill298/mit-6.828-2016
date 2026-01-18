@@ -1,0 +1,27 @@
+CPL - current privilege level, stored in the bottom two bits of the code segment selector, where lower is more privileged (0=kernel, 3=user).
+DPL - privilege level required for a segment. To access a segment, CPL must be <= DPL of the segment for non-stack data segments, and CPL must be == DPL for code and stack segments.
+[There's something called a conforming segment based on a specific bit in the GDT descriptor that allows for a less privileged caller to call into a more privileged segment, i.e. CPL >= DPL, but the CPL is not updated after changing the selector]
+
+You need separate segments with respective DPLs for kernel and usermode in the GDT, even though memory permissions are actually enforced through the page tables.
+We set up so that there's one data and code segment for each.
+This is seen in kern/env.c with Segdesc gdt. kernel code and data have DPL 0 and are X|R and W, respectively. The user ones are the same, but with DPL 3.
+Their selectors are defined in the same file as GD_KT, GD_KD, GD_UT, GD_UD (T=text or code).
+All have base=0, lim=0xffffffff (the entire address space).
+
+Transition between kernel and usermode work like this (and permissions: DPL/CPL)
+
+struct Trapframe is defined in inc/trap.h and defines the structure that we use to restore state between user/kernel. Part of the structure is architecture-defined (the lower part)
+When you receive an interrupt / trap (this includes syscalls), the CPU pushes the following onto the stack (in this order, from bottom to top):
+    The stack segment and pointer (ss:esp), as 4 words
+    EFLAGS
+    The return code segment and instruction pointer (cs:eip), as 4 words
+    An error code, if required.
+Since the error code is only pushed in some cases, for cases where there is no error code, we push 0 in the handler to make the sizes consistent for all trap frames. After that, we push the trap number for that handler.
+Then, we manually push %ds, %es, and general purpose registers (pushal) (see kern/trapentry.S _alltraps).
+To transition back to usermode, we load the usermode environment cr3, then call env_pop_tf on the environment's trapframe in kern/env.c (see kern/env.c env_run). This calls assembly which pops all the registers off the trapframe, then calls iret. iret essentially reverses the interrupt / trap procedure above (pops cs:eip, EFLAGS, and ss:esp).
+Traps themselves are handled in trap_dispatch in kern/trap.c, based on the trapno in the trapframe that we push onto the stack in the handler.
+Interrupt handlers are based on the IDT (lidt instruction), which is defined in kern/trap.c and set up in trap_init in kern/trap.c. (syscalls and breakpoints can be called directly with an int instruction from usermode with DPL=3 set in the idt).
+The code segment selector CPL is set based on the gd_sel in the IDT entry (although it must also be equal to the DPL of the selected segment), which are all set to 0 (in the bottom two bits), so it always switches to the kernel CPL on trap/syscall.
+While we need to switch to the user cr3 when loading a user environment, the kernel cr3 is mapped into every environment, so we can always access kernel data even from a user cr3, so there's no need to switch when transitioning to kernel.
+
+Thus, the short version is, the kernel chooses to run an environment through the scheduler, and it does so by loading its cr3 and IRETting to it through its trap frame in its environment object. When the kernel is called into by a usermode process, we transition into kernel mode via its idt handler, which also automatically updates us to ring (CPL) 0 and the kernel code selector. The environment's env_tf field is updated to the trap frame we got, so when scheduling it we always use the latest one. Once done handling it, we call the scheduler again to go back to usermode.

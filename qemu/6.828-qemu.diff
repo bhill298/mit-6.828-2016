@@ -1,0 +1,53 @@
+diff --git a/linux-user/strace.c b/linux-user/strace.c
+index ea6c1d24e..2517942b5 100644
+--- a/linux-user/strace.c
++++ b/linux-user/strace.c
+@@ -9,6 +9,7 @@
+ #include <sys/mman.h>
+ #include <unistd.h>
+ #include <sched.h>
++#include <sys/sysmacros.h>
+ #include "qemu.h"
+ 
+ int do_strace=0;
+diff --git a/linux-user/syscall.c b/linux-user/syscall.c
+index 1622ad649..c88d07a10 100644
+--- a/linux-user/syscall.c
++++ b/linux-user/syscall.c
+@@ -205,7 +205,7 @@ static type name (type1 arg1,type2 arg2,type3 arg3,type4 arg4,type5 arg5,	\
+ #endif
+ 
+ #ifdef __NR_gettid
+-_syscall0(int, gettid)
++//_syscall0(int, gettid)
+ #else
+ /* This is a replacement for the host gettid() and must return a host
+    errno. */
+@@ -5901,10 +5901,12 @@ abi_long do_syscall(void *cpu_env, int num, abi_long arg1,
+ #ifdef TARGET_NR_stime /* not on alpha */
+     case TARGET_NR_stime:
+         {
+-            time_t host_time;
+-            if (get_user_sal(host_time, arg1))
++            struct timespec ts;
++            ts.tv_nsec = 0;
++            if (get_user_sal(ts.tv_sec, arg1)) {
+                 goto efault;
+-            ret = get_errno(stime(&host_time));
++            }
++            ret = get_errno(clock_settime(CLOCK_REALTIME, &ts));
+         }
+         break;
+ #endif
+diff --git a/qga/commands-posix.c b/qga/commands-posix.c
+index ba8de6243..adb521d2c 100644
+--- a/qga/commands-posix.c
++++ b/qga/commands-posix.c
+@@ -23,6 +23,7 @@
+ #include <string.h>
+ #include <sys/stat.h>
+ #include <inttypes.h>
++#include <sys/sysmacros.h>
+ #include "qga/guest-agent-core.h"
+ #include "qga-qmp-commands.h"
+ #include "qapi/qmp/qerror.h"
