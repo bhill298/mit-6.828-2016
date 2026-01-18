@@ -1,0 +1,758 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<html><head>
+    <meta content="text/html; charset=windows-1252" http-equiv="content-type">
+    <meta content="Orion Sky Lawlor, lawlor@alaska.edu" name="author">
+    <title>Assembly Language &amp; Computer Architecture Lecture (CS
+      301)</title>
+  </head>
+  <body>
+    <h1>
+      <meta http-equiv="content-type" content="text/html; charset=windows-1252">
+    </h1>
+    <h1 style="color: rgb(0, 0, 0); font-family: 'Times New Roman';
+      font-style: normal; font-variant: normal; letter-spacing: normal;
+      line-height: normal; orphans: auto; text-align: start;
+      text-indent: 0px; text-transform: none; white-space: normal;
+      widows: 1; word-spacing: 0px; -webkit-text-stroke-width: 0px;">Registers
+
+      in x86 Assembly<br>
+    </h1>
+    <a href="https://www.cs.uaf.edu/courses/cs301/">CS 301: Assembly
+      Language Programming</a> Lecture, <a href="mailto:lawlor@alaska.edu">Dr. Lawlor</a><br>
+    <meta http-equiv="content-type" content="text/html; charset=windows-1252">
+    <p style="color: rgb(0, 0, 0); font-family: 'Times New Roman';
+      font-size: medium; font-style: normal; font-variant: normal;
+      font-weight: normal; letter-spacing: normal; line-height: normal;
+      orphans: auto; text-align: start; text-indent: 0px;
+      text-transform: none; white-space: normal; widows: 1;
+      word-spacing: 0px; -webkit-text-stroke-width: 0px;">Like C++
+      variables, registers are actually available in several sizes:</p>
+    <ul style="color: rgb(0, 0, 0); font-family: 'Times New Roman';
+      font-size: medium; font-style: normal; font-variant: normal;
+      font-weight: normal; letter-spacing: normal; line-height: normal;
+      orphans: auto; text-align: start; text-indent: 0px;
+      text-transform: none; white-space: normal; widows: 1;
+      word-spacing: 0px; -webkit-text-stroke-width: 0px;">
+      <li>rax is the 64-bit, "long" size register.&nbsp; It was added in<span class="Apple-converted-space">&nbsp;</span><a href="http://en.wikipedia.org/wiki/X86-64">2003</a> during the
+        transition to 64-bit processors.<br>
+      </li>
+      <li>eax is the 32-bit, "int" size register.&nbsp; It was added in<span class="Apple-converted-space">&nbsp;</span><a href="http://en.wikipedia.org/wiki/Intel_80386">1985</a>
+        during the transition to 32-bit processors with the 80386
+        CPU.&nbsp; I'm in the habit of using this register size, since
+        they also work in 32 bit mode, although I'm trying to use the
+        longer rax registers for everything.</li>
+      <li>ax is the 16-bit, "short" size register.&nbsp; It was added in<span class="Apple-converted-space">&nbsp;</span><a href="http://en.wikipedia.org/wiki/Intel_8086">1979</a> with
+        the 8086 CPU, but is used in DOS or BIOS code to this day.<br>
+      </li>
+      <li>al and ah are the 8-bit, "char" size registers.&nbsp; al is
+        the low 8 bits, ah is the high 8 bits.&nbsp; They're pretty
+        similar to the old 8-bit registers of the 8008 back in<span class="Apple-converted-space"> </span><a href="http://en.wikipedia.org/wiki/Intel_8008">1972</a>.</li>
+    </ul>
+    <p style="color: rgb(0, 0, 0); font-family: 'Times New Roman';
+      font-size: medium; font-style: normal; font-variant: normal;
+      font-weight: normal; letter-spacing: normal; line-height: normal;
+      orphans: auto; text-align: start; text-indent: 0px;
+      text-transform: none; white-space: normal; widows: 1;
+      word-spacing: 0px; -webkit-text-stroke-width: 0px;">Curiously, you
+      can write a 64-bit value into rax, then read off the low 32 bits
+      from eax, or the low 16 bitx from ax, or the low 8 bits from
+      al--it's just one register, but they keep on extending it!</p>
+    <table style="color: rgb(0, 0, 0); font-family: 'Times New Roman';
+      font-size: medium; font-style: normal; font-variant: normal;
+      font-weight: normal; letter-spacing: normal; line-height: normal;
+      orphans: auto; text-align: start; text-indent: 0px;
+      text-transform: none; white-space: normal; widows: 1;
+      word-spacing: 0px; -webkit-text-stroke-width: 0px; width:
+      966.400024414063px;" cellspacing="2" cellpadding="2" border="1">
+      <tbody>
+        <tr>
+          <td style="vertical-align: top;">
+            <table style="width: 958.400024414063px;" cellspacing="2" cellpadding="2" border="0">
+              <tbody>
+                <tr>
+                  <td style="vertical-align: top;">rax: 64-bit</td>
+                  <td style="width: 472.799987792969px; vertical-align:
+                    top;">
+                    <table style="width: 472px;" cellspacing="2" cellpadding="2" border="1">
+                      <tbody>
+                        <tr>
+                          <td style="vertical-align: top;">
+                            <table style="width: 464px;" cellspacing="2" cellpadding="2" border="0">
+                              <tbody>
+                                <tr>
+                                  <td style="vertical-align: top;">eax:
+                                    32-bit</td>
+                                  <td style="width: 225.600006103516px;
+                                    vertical-align: top;">
+                                    <table style="width:
+                                      224.800003051758px;" cellspacing="2" cellpadding="2" border="1">
+                                      <tbody>
+                                        <tr>
+                                          <td style="vertical-align:
+                                            top;">
+                                            <table style="width:
+                                              216.800003051758px;" cellspacing="2" cellpadding="2" border="0">
+                                              <tbody>
+                                                <tr>
+                                                  <td style="vertical-align:
+                                                    top;">ax: 16-bit</td>
+                                                  <td style="width:
+                                                    101.599998474121px;
+                                                    vertical-align:
+                                                    top;">
+                                                    <table style="width:
+100.800003051758px;" cellspacing="2" cellpadding="2" border="1">
+                                                      <tbody>
+                                                        <tr>
+                                                          <td style="width:
+                                                          42.4000015258789px;
+
+
+
+
+
+                                                          vertical-align:
+
+
+
+
+
+                                                          top;">ah</td>
+                                                          <td style="vertical-align:
+                                                          top;">al</td>
+                                                        </tr>
+                                                      </tbody>
+                                                    </table>
+                                                  </td>
+                                                </tr>
+                                              </tbody>
+                                            </table>
+                                          </td>
+                                        </tr>
+                                      </tbody>
+                                    </table>
+                                  </td>
+                                </tr>
+                              </tbody>
+                            </table>
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+    <p style="color: rgb(0, 0, 0); font-family: 'Times New Roman';
+      font-size: medium; font-style: normal; font-variant: normal;
+      font-weight: normal; letter-spacing: normal; line-height: normal;
+      orphans: auto; text-align: start; text-indent: 0px;
+      text-transform: none; white-space: normal; widows: 1;
+      word-spacing: 0px; -webkit-text-stroke-width: 0px;"><br>
+      For example,</p>
+    <pre style="color: rgb(0, 0, 0); font-style: normal; font-variant: normal; font-weight: normal; letter-spacing: normal; line-height: normal; orphans: auto; text-align: start; text-indent: 0px; text-transform: none; widows: 1; word-spacing: 0px; -webkit-text-stroke-width: 0px;">mov rcx,0xf00d00d2beefc03; load a big 64-bit constant<br>mov eax,ecx; pull out low 32 bits (0x2beefc03)<br>ret</pre>
+    <p style="color: rgb(0, 0, 0); font-family: 'Times New Roman';
+      font-size: medium; font-style: normal; font-variant: normal;
+      font-weight: normal; letter-spacing: normal; line-height: normal;
+      orphans: auto; text-align: start; text-indent: 0px;
+      text-transform: none; white-space: normal; widows: 1;
+      word-spacing: 0px; -webkit-text-stroke-width: 0px;"><a href="https://lawlor.cs.uaf.edu/netrun/run?name=Testing&amp;code=mov%20rcx%2C0xf00d00d2beefc03%3B%20load%2064-bit%20constant%0D%0Amov%20eax%2Cecx%3B%20pull%20out%20low%2032%20bits%0D%0Aret&amp;lang=Assembly-NASM&amp;mach=x64&amp;mode=frag&amp;input=&amp;linkwith=&amp;orun=Run&amp;orun=Grade&amp;ocompile=Optimize&amp;ocompile=Warnings">(Try
+
+
+        this in NetRun now!)</a></p>
+    <p style="color: rgb(0, 0, 0); font-family: 'Times New Roman';
+      font-size: medium; font-style: normal; font-variant: normal;
+      font-weight: normal; letter-spacing: normal; line-height: normal;
+      orphans: auto; text-align: start; text-indent: 0px;
+      text-transform: none; white-space: normal; widows: 1;
+      word-spacing: 0px; -webkit-text-stroke-width: 0px;">Here's the
+      full list of x86 registers.&nbsp; The 64 bit registers are shown
+      in red. &nbsp;"Scratch" registers any function is allowed to
+      overwrite, and use for anything you want without asking
+      anybody.&nbsp; "<em>Preserved</em>" registers have to be put back
+      ("save" the register) if you use them.</p>
+    <table style="color: rgb(0, 0, 0); font-family: 'Times New Roman';
+      font-size: medium; font-style: normal; font-variant: normal;
+      font-weight: normal; letter-spacing: normal; line-height: normal;
+      orphans: auto; text-align: start; text-indent: 0px;
+      text-transform: none; white-space: normal; widows: 1;
+      word-spacing: 0px; -webkit-text-stroke-width: 0px; width:
+      966.400024414063px;" cellspacing="2" cellpadding="2" border="1">
+      <tbody>
+        <tr>
+          <td valign="top"><b>Name</b><br>
+          </td>
+          <td style="vertical-align: top; font-weight: bold;">Notes</td>
+          <td valign="top">Type<br>
+          </td>
+          <td style="vertical-align: top; color: rgb(255, 0, 0);
+            font-weight: bold;">64-bit<br>
+            long</td>
+          <td style="vertical-align: top; font-weight: bold;">32-bit<br>
+            int</td>
+          <td style="vertical-align: top; font-weight: bold;">16-bit<br>
+            short</td>
+          <td style="vertical-align: top; font-weight: bold;">8-bit<br>
+            char</td>
+        </tr>
+        <tr>
+          <td valign="top">rax<br>
+          </td>
+          <td style="vertical-align: top;">Values are returned from
+            functions in this register.&nbsp; <br>
+          </td>
+          <td valign="top">scratch<br>
+          </td>
+          <td style="vertical-align: top; color: rgb(255, 0, 0);">rax</td>
+          <td style="vertical-align: top;">eax</td>
+          <td style="vertical-align: top;">ax</td>
+          <td style="vertical-align: top;">ah and al</td>
+        </tr>
+        <tr>
+          <td valign="top">rcx<br>
+          </td>
+          <td style="vertical-align: top;">Typical scratch
+            register.&nbsp; Some instructions also use it as a counter.</td>
+          <td valign="top">scratch<br>
+          </td>
+          <td style="vertical-align: top; color: rgb(255, 0, 0);">rcx</td>
+          <td style="vertical-align: top;">ecx</td>
+          <td style="vertical-align: top;">cx</td>
+          <td style="vertical-align: top;">ch and cl</td>
+        </tr>
+        <tr>
+          <td valign="top">rdx<br>
+          </td>
+          <td style="vertical-align: top;">Scratch register.</td>
+          <td valign="top">scratch<br>
+          </td>
+          <td style="vertical-align: top; color: rgb(255, 0, 0);">rdx</td>
+          <td style="vertical-align: top;">edx</td>
+          <td style="vertical-align: top;">dx</td>
+          <td style="vertical-align: top;">dh and dl</td>
+        </tr>
+        <tr>
+          <td valign="top" bgcolor="#cccccc"><i>rbx</i><i><br>
+            </i></td>
+          <td style="vertical-align: top;" bgcolor="#cccccc"><em>Preserved
+              register: don't use it without saving it!</em></td>
+          <td valign="top" bgcolor="#cccccc"><i>preserved</i><br>
+          </td>
+          <td style="vertical-align: top; color: rgb(255, 0, 0);" bgcolor="#cccccc"><em>rbx</em></td>
+          <td style="vertical-align: top;" bgcolor="#cccccc"><em>ebx</em></td>
+          <td style="vertical-align: top;" bgcolor="#cccccc"><em>bx</em></td>
+          <td style="vertical-align: top;" bgcolor="#cccccc"><em>bh and
+              bl</em></td>
+        </tr>
+        <tr>
+          <td valign="top" bgcolor="#cccccc"><i>rsp</i><i><br>
+            </i></td>
+          <td style="vertical-align: top;" bgcolor="#cccccc"><em>The
+              stack pointer.&nbsp; Points to the top of the stack (details coming soon!)<br></em></td>
+          <td valign="top" bgcolor="#cccccc"><i>preserved</i></td>
+          <td style="vertical-align: top; color: rgb(255, 0, 0);" bgcolor="#cccccc"><em>rsp</em></td>
+          <td style="vertical-align: top;" bgcolor="#cccccc"><em>esp</em></td>
+          <td style="vertical-align: top;" bgcolor="#cccccc"><em>sp</em></td>
+          <td style="vertical-align: top; color: rgb(255, 0, 0);" bgcolor="#cccccc"><em>spl</em></td>
+        </tr>
+        <tr>
+          <td valign="top" bgcolor="#cccccc"><i>rbp</i><i><br>
+            </i></td>
+          <td style="vertical-align: top;" bgcolor="#cccccc"><em>Preserved
+              register.&nbsp; Sometimes used to store the old value of
+              the stack pointer, or the "base".</em></td>
+          <td valign="top" bgcolor="#cccccc"><i>preserved</i></td>
+          <td style="vertical-align: top; color: rgb(255, 0, 0);" bgcolor="#cccccc"><em>rbp</em></td>
+          <td style="vertical-align: top;" bgcolor="#cccccc"><em>ebp</em></td>
+          <td style="vertical-align: top;" bgcolor="#cccccc"><em>bp</em></td>
+          <td style="vertical-align: top; color: rgb(255, 0, 0);" bgcolor="#cccccc"><em>bpl</em></td>
+        </tr>
+        <tr>
+          <td valign="top">rsi<br>
+          </td>
+          <td style="vertical-align: top;">Scratch register.&nbsp; Also
+            used to pass function argument #2 in 64-bit Linux</td>
+          <td valign="top">scratch</td>
+          <td style="vertical-align: top; color: rgb(255, 0, 0);">rsi</td>
+          <td style="vertical-align: top;">esi</td>
+          <td style="vertical-align: top;">si</td>
+          <td style="vertical-align: top; color: rgb(255, 0, 0);">sil</td>
+        </tr>
+        <tr>
+          <td valign="top">rdi<br>
+          </td>
+          <td style="vertical-align: top;">Scratch register.&nbsp;
+            Function argument #1 in 64-bit Linux</td>
+          <td valign="top">scratch</td>
+          <td style="vertical-align: top; color: rgb(255, 0, 0);">rdi</td>
+          <td style="vertical-align: top;">edi</td>
+          <td style="vertical-align: top;">di</td>
+          <td style="vertical-align: top; color: rgb(255, 0, 0);">dil</td>
+        </tr>
+        <tr>
+          <td valign="top"><font color="#ff0000">r8<br>
+            </font></td>
+          <td style="vertical-align: top;">Scratch register.&nbsp; These
+            were added in 64-bit mode, so they have numbers, not names.<br>
+          </td>
+          <td valign="top">scratch</td>
+          <td style="vertical-align: top; color: rgb(255, 0, 0);">r8</td>
+          <td style="vertical-align: top; color: rgb(255, 0, 0);">r8d</td>
+          <td style="vertical-align: top; color: rgb(255, 0, 0);">r8w</td>
+          <td style="vertical-align: top; color: rgb(255, 0, 0);">r8b</td>
+        </tr>
+        <tr>
+          <td valign="top"><font color="#ff0000">r9<br>
+            </font></td>
+          <td style="vertical-align: top;">Scratch register.</td>
+          <td valign="top">scratch</td>
+          <td style="vertical-align: top; color: rgb(255, 0, 0);">r9</td>
+          <td style="vertical-align: top; color: rgb(255, 0, 0);">r9d</td>
+          <td style="vertical-align: top; color: rgb(255, 0, 0);">r9w</td>
+          <td style="vertical-align: top; color: rgb(255, 0, 0);">r9b</td>
+        </tr>
+        <tr>
+          <td valign="top"><font color="#ff0000">r10<br>
+            </font></td>
+          <td style="vertical-align: top;">Scratch register.</td>
+          <td valign="top">scratch</td>
+          <td style="vertical-align: top; color: rgb(255, 0, 0);">r10</td>
+          <td style="vertical-align: top; color: rgb(255, 0, 0);">r10d</td>
+          <td style="vertical-align: top; color: rgb(255, 0, 0);">r10w</td>
+          <td style="vertical-align: top; color: rgb(255, 0, 0);">r10b</td>
+        </tr>
+        <tr>
+          <td valign="top"><font color="#ff0000">r11<br>
+            </font></td>
+          <td style="vertical-align: top;">Scratch register.</td>
+          <td valign="top">scratch</td>
+          <td style="vertical-align: top; color: rgb(255, 0, 0);">r11</td>
+          <td style="vertical-align: top; color: rgb(255, 0, 0);">r11d</td>
+          <td style="vertical-align: top; color: rgb(255, 0, 0);">r11w</td>
+          <td style="vertical-align: top; color: rgb(255, 0, 0);">r11b</td>
+        </tr>
+        <tr>
+          <td valign="top" bgcolor="#cccccc"><i><font color="#ff0000">r12<br>
+              </font></i></td>
+          <td style="vertical-align: top;" bgcolor="#cccccc"><em>Preserved
+              register.&nbsp; You can use it, but you need to save and
+              restore it.<br>
+            </em></td>
+          <td valign="top" bgcolor="#cccccc"><i>preserved</i></td>
+          <td style="vertical-align: top; color: rgb(255, 0, 0);" bgcolor="#cccccc"><em>r12</em></td>
+          <td style="vertical-align: top; color: rgb(255, 0, 0);" bgcolor="#cccccc"><em>r12d</em></td>
+          <td style="vertical-align: top; color: rgb(255, 0, 0);" bgcolor="#cccccc"><em>r12w</em></td>
+          <td style="vertical-align: top; color: rgb(255, 0, 0);" bgcolor="#cccccc"><em>r12b</em></td>
+        </tr>
+        <tr>
+          <td valign="top" bgcolor="#cccccc"><i><font color="#ff0000">r13<br>
+              </font></i></td>
+          <td style="vertical-align: top;" bgcolor="#cccccc"><em>Preserved
+              register.</em></td>
+          <td valign="top" bgcolor="#cccccc"><i>preserved</i></td>
+          <td style="vertical-align: top; color: rgb(255, 0, 0);" bgcolor="#cccccc"><em>r13</em></td>
+          <td style="vertical-align: top; color: rgb(255, 0, 0);" bgcolor="#cccccc"><em>r13d</em></td>
+          <td style="vertical-align: top; color: rgb(255, 0, 0);" bgcolor="#cccccc"><em>r13w</em></td>
+          <td style="vertical-align: top; color: rgb(255, 0, 0);" bgcolor="#cccccc"><em>r13b</em></td>
+        </tr>
+        <tr>
+          <td valign="top" bgcolor="#cccccc"><i><font color="#ff0000">r14<br>
+              </font></i></td>
+          <td style="vertical-align: top;" bgcolor="#cccccc"><em>Preserved
+              register.</em></td>
+          <td valign="top" bgcolor="#cccccc"><i>preserved</i></td>
+          <td style="vertical-align: top; color: rgb(255, 0, 0);" bgcolor="#cccccc"><em>r14</em></td>
+          <td style="vertical-align: top; color: rgb(255, 0, 0);" bgcolor="#cccccc"><em>r14d</em></td>
+          <td style="vertical-align: top; color: rgb(255, 0, 0);" bgcolor="#cccccc"><em>r14w</em></td>
+          <td style="vertical-align: top; color: rgb(255, 0, 0);" bgcolor="#cccccc"><em>r14b</em></td>
+        </tr>
+        <tr>
+          <td valign="top" bgcolor="#cccccc"><i><font color="#ff0000">r15<br>
+              </font></i></td>
+          <td style="vertical-align: top;" bgcolor="#cccccc"><em>Preserved
+              register.</em></td>
+          <td valign="top" bgcolor="#cccccc"><i>preserved</i></td>
+          <td style="vertical-align: top; color: rgb(255, 0, 0);" bgcolor="#cccccc"><em>r15</em></td>
+          <td style="vertical-align: top; color: rgb(255, 0, 0);" bgcolor="#cccccc"><em>r15d</em></td>
+          <td style="vertical-align: top; color: rgb(255, 0, 0);" bgcolor="#cccccc"><em>r15w</em></td>
+          <td style="vertical-align: top; color: rgb(255, 0, 0);" bgcolor="#cccccc"><em>r15b</em></td>
+        </tr>
+      </tbody>
+    </table>
+    <br>
+    You can convert values between different register sizes using
+    different instructions:<br>
+    <br>
+    <table cellspacing="2" cellpadding="2" border="1">
+      <tbody>
+        <tr>
+          <td valign="top"><br>
+          </td>
+          <td colspan="4" rowspan="1" valign="top" align="center">Source
+            Size<br>
+          </td>
+          <td valign="top"><br>
+          </td>
+        </tr>
+        <tr>
+          <td valign="top"><br>
+          </td>
+          <td valign="top">64 bit rcx<br>
+          </td>
+          <td valign="top">32 bit ecx<br>
+          </td>
+          <td valign="top">16 bit cx<br>
+          </td>
+          <td valign="top">8 bit cl<br>
+          </td>
+          <td valign="top"><b>Notes</b><br>
+          </td>
+        </tr>
+        <tr>
+          <td valign="top">64 bit rax<br>
+          </td>
+          <td valign="top">mov rax,rcx<br>
+          </td>
+          <td valign="top"><a href="https://lawlor.cs.uaf.edu/netrun/run?name=Testing&amp;code=mov%20rcx%2C0xaabbccddeeff0011%0D%0Amovsxd%20rax%2Cecx%0D%0Aret%0D%0A&amp;lang=Assembly-NASM&amp;mach=x64&amp;mode=frag&amp;input=&amp;linkwith=&amp;foo_ret=long&amp;foo_arg0=void&amp;orun=Run&amp;orun=Disassemble&amp;orun=Grade&amp;ocompile=Optimize&amp;ocompile=Warnings">movsxd</a>
+            rax,ecx<br>
+          </td>
+          <td valign="top"><a href="https://lawlor.cs.uaf.edu/netrun/run?name=Testing&amp;code=mov%20rcx%2C0xaaeeccddeeffaabb%0D%0Amovsx%20rax%2Ccx%0D%0Aret%0D%0A&amp;lang=Assembly-NASM&amp;mach=x64&amp;mode=frag&amp;input=&amp;linkwith=&amp;foo_ret=long&amp;foo_arg0=void&amp;orun=Run&amp;orun=Disassemble&amp;orun=Grade&amp;ocompile=Optimize&amp;ocompile=Warnings">movsx</a>
+            rax,cx<br>
+          </td>
+          <td valign="top"><a href="https://lawlor.cs.uaf.edu/netrun/run?name=Testing&amp;code=mov%20rcx%2C0xaaeeccddeeffaabb%0D%0Amovsx%20rax%2Ccl%0D%0Aret%0D%0A&amp;lang=Assembly-NASM&amp;mach=x64&amp;mode=frag&amp;input=&amp;linkwith=&amp;foo_ret=long&amp;foo_arg0=void&amp;orun=Run&amp;orun=Disassemble&amp;orun=Grade&amp;ocompile=Optimize&amp;ocompile=Warnings">movsx</a>
+            rax,cl<br>
+          </td>
+          <td valign="top">Writes to whole register<br>
+          </td>
+        </tr>
+        <tr>
+          <td valign="top">32 bit eax<br>
+          </td>
+          <td valign="top">mov eax,ecx<br>
+          </td>
+          <td valign="top">mov eax,ecx<br>
+          </td>
+          <td valign="top"><a href="https://lawlor.cs.uaf.edu/netrun/run?name=Testing&amp;code=mov%20rax%2C0xeeeeeeeeeeeeeeee%0D%0Amov%20rcx%2C0xaaeeccddeeffaabb%0D%0Amovsx%20eax%2Ccx%0D%0Aret%0D%0A&amp;lang=Assembly-NASM&amp;mach=x64&amp;mode=frag&amp;input=&amp;linkwith=&amp;foo_ret=long&amp;foo_arg0=void&amp;orun=Run&amp;orun=Disassemble&amp;orun=Grade&amp;ocompile=Optimize&amp;ocompile=Warnings">movsx</a>
+            eax,cx<br>
+          </td>
+          <td valign="top"><a href="https://lawlor.cs.uaf.edu/netrun/run?name=Testing&amp;code=mov%20rax%2C0xeeeeeeeeeeeeeeee%0D%0Amov%20rcx%2C0xaaeeccddeeffaabb%0D%0Amovsx%20eax%2Ccl%0D%0Aret%0D%0A&amp;lang=Assembly-NASM&amp;mach=x64&amp;mode=frag&amp;input=&amp;linkwith=&amp;foo_ret=long&amp;foo_arg0=void&amp;orun=Run&amp;orun=Disassemble&amp;orun=Grade&amp;ocompile=Optimize&amp;ocompile=Warnings">movsx</a>
+            eax,cl<br>
+          </td>
+          <td valign="top">Top half of destination gets zeroed<br>
+          </td>
+        </tr>
+        <tr>
+          <td valign="top">16 bit ax<br>
+          </td>
+          <td valign="top">mov ax,cx<br>
+          </td>
+          <td valign="top">mov ax,cx<br>
+          </td>
+          <td valign="top">mov ax,cx<br>
+          </td>
+          <td valign="top"><a href="https://lawlor.cs.uaf.edu/netrun/run?name=Testing&amp;code=mov%20rax%2C0xeeeeeeeeeeeeeeee%0D%0Amov%20rcx%2C0xaaeeccddeeffaabb%0D%0Amovsx%20ax%2Ccl%0D%0Aret%0D%0A&amp;lang=Assembly-NASM&amp;mach=x64&amp;mode=frag&amp;input=&amp;linkwith=&amp;foo_ret=long&amp;foo_arg0=void&amp;orun=Run&amp;orun=Disassemble&amp;orun=Grade&amp;ocompile=Optimize&amp;ocompile=Warnings">movsx</a>
+            ax,cl<br>
+          </td>
+          <td valign="top">Only affects low 16 bits, rest unchanged.<br>
+          </td>
+        </tr>
+        <tr>
+          <td valign="top">8 bit al<br>
+          </td>
+          <td valign="top">mov al,cl<br>
+          </td>
+          <td valign="top">mov al,cl</td>
+          <td valign="top">mov al,cl</td>
+          <td valign="top">mov al,cl<br>
+          </td>
+          <td valign="top">Only affects low 8 bits, rest unchanged.<br>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+    <br>
+    <h2>Overflow</h2>
+    The fact is, variables on a computer only have so many bits.
+    &nbsp;If the value gets bigger than can fit in those bits, the extra
+    bits first go negative and then "overflow".&nbsp; By default they're
+    then ignored completely.<br><br><meta http-equiv="content-type" content="text/html; charset=windows-1252"><pre style="font-family: monospace, sans-serif, courier; font-weight: 900; color: rgb(0, 0, 0); font-size: medium; font-style: normal; font-variant-ligatures: normal; font-variant-caps: normal; letter-spacing: normal; orphans: 2; text-align: start; text-indent: 0px; text-transform: none; widows: 2; word-spacing: 0px; -webkit-text-stroke-width: 0px; text-decoration-style: initial; text-decoration-color: initial;">int big=1024*1024*1024;
+return big*4;</pre><p style="color: rgb(0, 0, 0); font-family: &quot;Times New Roman&quot;; font-size: medium; font-style: normal; font-variant-ligatures: normal; font-variant-caps: normal; font-weight: normal; letter-spacing: normal; orphans: 2; text-align: start; text-indent: 0px; text-transform: none; white-space: normal; widows: 2; word-spacing: 0px; -webkit-text-stroke-width: 0px; text-decoration-style: initial; text-decoration-color: initial;"><a href="https://lawlor.cs.uaf.edu/netrun/run?name=Testing&amp;code=int%20big%3D1024%2A1024%2A1024%3B%0D%0Areturn%20big%2A4%3B&amp;lang=C%2B%2B0x&amp;mach=skylake64&amp;mode=frag&amp;input=&amp;linkwith=&amp;foo_ret=int&amp;foo_arg0=void&amp;orun=Run&amp;orun=Grade&amp;ocompile=Optimize&amp;ocompile=Warnings">(Try this in NetRun now!)</a></p><meta http-equiv="content-type" content="text/html; charset=windows-1252">On my machine, "int" is 32 bits, which is +-2 billion in binary, so this actually returns 0?!<br><meta http-equiv="content-type" content="text/html; charset=windows-1252"><pre style="font-family: monospace, sans-serif, courier; font-weight: 900; color: rgb(0, 0, 0); font-size: medium; font-style: normal; font-variant-ligatures: normal; font-variant-caps: normal; letter-spacing: normal; orphans: 2; text-align: start; text-indent: 0px; text-transform: none; widows: 2; word-spacing: 0px; -webkit-text-stroke-width: 0px; text-decoration-style: initial; text-decoration-color: initial;">	Program complete.  Return 0 (0x0)
+</pre>
+    <p style="color: rgb(0, 0, 0); font-family: 'Times New Roman';
+      font-size: medium; font-style: normal; font-variant: normal;
+      font-weight: normal; letter-spacing: normal; line-height: normal;
+      orphans: auto; text-align: start; text-indent: 0px;
+      text-transform: none; white-space: normal; widows: 1;
+      word-spacing: 0px; -webkit-text-stroke-width: 0px;">You can extract the value of each bit.&nbsp; For example:</p>
+    <pre style="color: rgb(0, 0, 0); font-size: medium; font-style: normal; font-variant: normal; letter-spacing: normal; line-height: normal; orphans: auto; text-align: start; text-indent: 0px; text-transform: none; widows: 1; word-spacing: 0px; -webkit-text-stroke-width: 0px; font-family: monospace, sans-serif, courier; font-weight: 900;">int value=1; /* value to test, starts at first (lowest) bit */
+for (int bit=0;bit&lt;100;bit++) {
+	std::cout&lt;&lt;"at bit "&lt;&lt;bit&lt;&lt;" the value is "&lt;&lt;value&lt;&lt;"\n";
+	value=value+value; /* moves over by one bit */
+	if (value==0) break;
+}
+return 0;</pre>
+    <p style="color: rgb(0, 0, 0); font-family: 'Times New Roman';
+      font-size: medium; font-style: normal; font-variant: normal;
+      font-weight: normal; letter-spacing: normal; line-height: normal;
+      orphans: auto; text-align: start; text-indent: 0px;
+      text-transform: none; white-space: normal; widows: 1;
+      word-spacing: 0px; -webkit-text-stroke-width: 0px;"><a href="https://lawlor.cs.uaf.edu/netrun/run?name=Testing&amp;code=int%20value%3D1%3B%20%2F%2A%20value%20to%20test%2C%20starts%20at%20first%20%28lowest%29%20bit%20%2A%2F%0D%0Afor%20%28int%20bit%3D0%3Bbit%3C100%3Bbit%2B%2B%29%20%7B%0D%0A%09std%3A%3Acout%3C%3C%22at%20bit%20%22%3C%3Cbit%3C%3C%22%20the%20value%20is%20%22%3C%3Cvalue%3C%3C%22%5Cn%22%3B%0D%0A%09value%3Dvalue%2Bvalue%3B%20%2F%2A%20moves%20over%20by%20one%20bit%20%28value%3Dvalue%3C%3C1%20would%20work%20too%29%20%2A%2F%0D%0A%09if%20%28value%3D%3D0%29%20break%3B%0D%0A%7D%0D%0Areturn%200%3B&amp;lang=C%2B%2B&amp;mach=x64&amp;mode=frag&amp;input=&amp;linkwith=&amp;foo_ret=int&amp;foo_arg0=void&amp;orun=Run&amp;orun=Grade&amp;ocompile=Optimize&amp;ocompile=Warnings">(Try
+
+
+
+        this in NetRun now!)</a></p>
+    <p style="color: rgb(0, 0, 0); font-family: 'Times New Roman';
+      font-size: medium; font-style: normal; font-variant: normal;
+      font-weight: normal; letter-spacing: normal; line-height: normal;
+      orphans: auto; text-align: start; text-indent: 0px;
+      text-transform: none; white-space: normal; widows: 1;
+      word-spacing: 0px; -webkit-text-stroke-width: 0px;">Because "int"
+      currently has 32 bits, if you start at one, and add a variable to
+      itself 32 times, the one overflows and is lost completely.&nbsp;</p>
+    <p style="color: rgb(0, 0, 0); font-family: 'Times New Roman';
+      font-size: medium; font-style: normal; font-variant: normal;
+      font-weight: normal; letter-spacing: normal; line-height: normal;
+      orphans: auto; text-align: start; text-indent: 0px;
+      text-transform: none; white-space: normal; widows: 1;
+      word-spacing: 0px; -webkit-text-stroke-width: 0px;">In assembly,
+      there's a handy instruction "jo" (jump if overflow) to check for
+      overflow from the previous instruction. &nbsp;The C++ compiler
+      doesn't bother to use jo, though!</p>
+    <pre style="color: rgb(0, 0, 0); font-size: medium; font-style: normal; font-variant: normal; letter-spacing: normal; line-height: normal; orphans: auto; text-align: start; text-indent: 0px; text-transform: none; widows: 1; word-spacing: 0px; -webkit-text-stroke-width: 0px; font-family: monospace, sans-serif, courier; font-weight: 900;">mov edi,1 ; loop variable
+mov eax,0 ; counter
+
+start:
+	add eax,1 ; increment bit counter
+
+	add edi,edi ; add variable to itself
+	jo noes ; check for overflow in the above add
+
+	cmp edi,0
+	jne start
+
+ret
+
+noes: ; called for overflow
+	mov eax,999
+	ret
+</pre>
+    <p style="color: rgb(0, 0, 0); font-family: 'Times New Roman';
+      font-size: medium; font-style: normal; font-variant: normal;
+      font-weight: normal; letter-spacing: normal; line-height: normal;
+      orphans: auto; text-align: start; text-indent: 0px;
+      text-transform: none; white-space: normal; widows: 1;
+      word-spacing: 0px; -webkit-text-stroke-width: 0px;"><a href="https://lawlor.cs.uaf.edu/netrun/run?name=Testing&amp;code=mov%20edi%2C1%20%3B%20loop%20variable%0D%0Amov%20eax%2C0%20%3B%20counter%0D%0A%0D%0Astart%3A%0D%0A%09add%20eax%2C1%20%3B%20increment%20bit%20counter%0D%0A%0D%0A%09add%20edi%2Cedi%20%3B%20add%20variable%20to%20itself%0D%0A%09jo%20noes%20%3B%20check%20for%20overflow%20in%20the%20above%20add%0D%0A%0D%0A%09cmp%20edi%2C0%0D%0A%09jne%20start%0D%0A%0D%0Aret%0D%0A%0D%0Anoes%3A%20%3B%20called%20for%20overflow%0D%0A%09mov%20eax%2C999%0D%0A%09ret%0D%0A&amp;lang=Assembly-NASM&amp;mach=x64&amp;mode=frag&amp;input=&amp;linkwith=&amp;foo_ret=long&amp;foo_arg0=void&amp;orun=Run&amp;orun=Grade&amp;ocompile=Optimize&amp;ocompile=Warnings">(Try
+
+
+
+        this in NetRun now!)</a></p>
+    <p style="color: rgb(0, 0, 0); font-family: 'Times New Roman';
+      font-size: medium; font-style: normal; font-variant: normal;
+      font-weight: normal; letter-spacing: normal; line-height: normal;
+      orphans: auto; text-align: start; text-indent: 0px;
+      text-transform: none; white-space: normal; widows: 1;
+      word-spacing: 0px; -webkit-text-stroke-width: 0px;">Notice the
+      above program returns 999 on overflow, which somebody else will
+      need to check for. &nbsp;(Responding correctly to overflow is
+      actually quite difficult--see, e.g., <a href="https://en.wikipedia.org/wiki/Cluster_%28spacecraft%29#Launch_failure">Ariane
+
+
+
+        5 explosion</a>, caused by poor handling of a detected
+      overflow.&nbsp; Ironically, ignoring the overflow would have
+      caused no problems!)</p>
+    <p style="color: rgb(0, 0, 0); font-family: 'Times New Roman';
+      font-size: medium; font-style: normal; font-variant: normal;
+      font-weight: normal; letter-spacing: normal; line-height: normal;
+      orphans: auto; text-align: start; text-indent: 0px;
+      text-transform: none; white-space: normal; widows: 1;
+      word-spacing: 0px; -webkit-text-stroke-width: 0px;"> </p>
+    <h2> </h2>
+    <h2 style="color: rgb(0, 0, 0); font-family: 'Times New Roman';
+      font-style: normal; font-variant: normal; letter-spacing: normal;
+      line-height: normal; orphans: auto; text-align: start;
+      text-indent: 0px; text-transform: none; white-space: normal;
+      widows: 1; word-spacing: 0px; -webkit-text-stroke-width: 0px;">Signed
+
+
+
+      versus Unsigned Numbers</h2>
+    <p style="color: rgb(0, 0, 0); font-family: 'Times New Roman';
+      font-size: medium; font-style: normal; font-variant: normal;
+      font-weight: normal; letter-spacing: normal; line-height: normal;
+      orphans: auto; text-align: start; text-indent: 0px;
+      text-transform: none; white-space: normal; widows: 1;
+      word-spacing: 0px; -webkit-text-stroke-width: 0px;">If you watch
+      closely right before overflow, you see something funny happen:</p>
+    <pre style="color: rgb(0, 0, 0); font-size: medium; font-style: normal; font-variant: normal; letter-spacing: normal; line-height: normal; orphans: auto; text-align: start; text-indent: 0px; text-transform: none; widows: 1; word-spacing: 0px; -webkit-text-stroke-width: 0px; font-family: monospace, sans-serif, courier; font-weight: 900;">signed char value=1; /* value to test, starts at first (lowest) bit */
+for (int bit=0;bit&lt;100;bit++) {
+	std::cout&lt;&lt;"at bit "&lt;&lt;bit&lt;&lt;" the value is "&lt;&lt;(long)value&lt;&lt;"\n";
+	value=value+value; /* moves over by one bit (value=value&lt;&lt;1 would work too) */
+	if (value==0) break;
+}
+return 0;</pre>
+    <p style="color: rgb(0, 0, 0); font-family: 'Times New Roman';
+      font-size: medium; font-style: normal; font-variant: normal;
+      font-weight: normal; letter-spacing: normal; line-height: normal;
+      orphans: auto; text-align: start; text-indent: 0px;
+      text-transform: none; white-space: normal; widows: 1;
+      word-spacing: 0px; -webkit-text-stroke-width: 0px;"><a href="https://lawlor.cs.uaf.edu/netrun/run?name=Testing&amp;code=signed%20char%20value%3D1%3B%20%2F%2A%20value%20to%20test%2C%20starts%20at%20first%20%28lowest%29%20bit%20%2A%2F%0D%0Afor%20%28int%20bit%3D0%3Bbit%3C100%3Bbit%2B%2B%29%20%7B%0D%0A%09std%3A%3Acout%3C%3C%22at%20bit%20%22%3C%3Cbit%3C%3C%22%20the%20value%20is%20%22%3C%3C%28long%29value%3C%3C%22%5Cn%22%3B%0D%0A%09value%3Dvalue%2Bvalue%3B%20%2F%2A%20moves%20over%20by%20one%20bit%20%28value%3Dvalue%3C%3C1%20would%20work%20too%29%20%2A%2F%0D%0A%09if%20%28value%3D%3D0%29%20break%3B%0D%0A%7D%0D%0Areturn%200%3B&amp;lang=C%2B%2B&amp;mach=x64&amp;mode=frag&amp;input=&amp;linkwith=&amp;foo_ret=int&amp;foo_arg0=void&amp;orun=Run&amp;orun=Grade&amp;ocompile=Optimize&amp;ocompile=Warnings">(Try
+
+
+
+        this in NetRun now!)</a></p>
+    <p style="color: rgb(0, 0, 0); font-family: 'Times New Roman';
+      font-size: medium; font-style: normal; font-variant: normal;
+      font-weight: normal; letter-spacing: normal; line-height: normal;
+      orphans: auto; text-align: start; text-indent: 0px;
+      text-transform: none; white-space: normal; widows: 1;
+      word-spacing: 0px; -webkit-text-stroke-width: 0px;">This prints
+      out:</p>
+    <pre style="color: rgb(0, 0, 0); font-size: medium; font-style: normal; font-variant: normal; letter-spacing: normal; line-height: normal; orphans: auto; text-align: start; text-indent: 0px; text-transform: none; widows: 1; word-spacing: 0px; -webkit-text-stroke-width: 0px; font-family: monospace, sans-serif, courier; font-weight: 900;">at bit 0 the value is 1
+at bit 1 the value is 2
+at bit 2 the value is 4
+at bit 3 the value is 8
+at bit 4 the value is 16
+at bit 5 the value is 32
+at bit 6 the value is 64
+at bit 7 the value is -128 
+Program complete.  Return 0 (0x0)</pre>
+    <p style="color: rgb(0, 0, 0); font-family: 'Times New Roman';
+      font-size: medium; font-style: normal; font-variant: normal;
+      font-weight: normal; letter-spacing: normal; line-height: normal;
+      orphans: auto; text-align: start; text-indent: 0px;
+      text-transform: none; white-space: normal; widows: 1;
+      word-spacing: 0px; -webkit-text-stroke-width: 0px;">Wait, the last
+      bit's value is -128? &nbsp;Yes, it really is!</p>
+    <p style="color: rgb(0, 0, 0); font-family: 'Times New Roman';
+      font-size: medium; font-style: normal; font-variant: normal;
+      font-weight: normal; letter-spacing: normal; line-height: normal;
+      orphans: auto; text-align: start; text-indent: 0px;
+      text-transform: none; white-space: normal; widows: 1;
+      word-spacing: 0px; -webkit-text-stroke-width: 0px;">This negative
+      high bit is called the "sign bit", and it has a negative value in<span class="Apple-converted-space">&nbsp;</span><a href="https://en.wikipedia.org/wiki/Two%27s_complement">two's
+        complement</a><span class="Apple-converted-space">&nbsp;</span>signed
+
+
+
+      numbers. &nbsp;This means to represent -1, for example, you set
+      not only the high bit, but all the other bits as well: in
+      unsigned, this is the largest possible value. &nbsp;The reason
+      binary 11111111 represents -1 is the same reason you might choose
+      9999 to represent -1 on a 4-digit odometer: if you add one, you
+      wrap around and hit zero.</p>
+    <p style="color: rgb(0, 0, 0); font-family: 'Times New Roman';
+      font-size: medium; font-style: normal; font-variant: normal;
+      font-weight: normal; letter-spacing: normal; line-height: normal;
+      orphans: auto; text-align: start; text-indent: 0px;
+      text-transform: none; white-space: normal; widows: 1;
+      word-spacing: 0px; -webkit-text-stroke-width: 0px;">A very cool
+      thing about two's complement is addition is<span class="Apple-converted-space">&nbsp;</span><em>the same
+        operation</em><span class="Apple-converted-space">&nbsp;</span>whether
+
+
+
+      the numbers are signed or unsigned--we just interpret the result
+      differently. &nbsp;Subtraction is also identical for signed and
+      unsigned. &nbsp;Register names are identical in assembly for
+      signed and unsigned. &nbsp;However, when you change register sizes
+      using an instruction like "movsxd rax,eax", when you check for
+      overflow, when you compare numbers, multiply or divide, or shift
+      bits, you need to know if the number is signed (has a sign bit) or
+      unsigned (no sign bit, no negative numbers).</p>
+    <table style="color: rgb(0, 0, 0); font-family: 'Times New Roman';
+      font-size: medium; font-style: normal; font-variant: normal;
+      font-weight: normal; letter-spacing: normal; line-height: normal;
+      orphans: auto; text-align: start; text-indent: 0px;
+      text-transform: none; white-space: normal; widows: 1;
+      word-spacing: 0px; -webkit-text-stroke-width: 0px;" cellspacing="0" border="0">
+      <tbody>
+        <tr>
+          <td style="border-top-width: 1px; border-top-style: solid;
+            border-top-color: rgb(0, 0, 0); border-bottom-width: 1px;
+            border-bottom-style: solid; border-bottom-color: rgb(0, 0,
+            0); border-left-width: 1px; border-left-style: solid;
+            border-left-color: rgb(0, 0, 0);" height="17" align="left"><strong>Signed</strong></td>
+          <td style="border-top-width: 1px; border-top-style: solid;
+            border-top-color: rgb(0, 0, 0); border-bottom-width: 1px;
+            border-bottom-style: solid; border-bottom-color: rgb(0, 0,
+            0);" align="left"><strong>Unsigned</strong></td>
+          <td style="border-top-width: 1px; border-top-style: solid;
+            border-top-color: rgb(0, 0, 0); border-bottom-width: 1px;
+            border-bottom-style: solid; border-bottom-color: rgb(0, 0,
+            0); border-right-width: 1px; border-right-style: solid;
+            border-right-color: rgb(0, 0, 0);" align="left"><strong>Language</strong></td>
+        </tr>
+        <tr>
+          <td style="border-left-width: 1px; border-left-style: solid;
+            border-left-color: rgb(0, 0, 0);" height="17" bgcolor="#E6E6E6" align="left">int</td>
+          <td bgcolor="#E6E6E6" align="left">unsigned int</td>
+          <td style="border-right-width: 1px; border-right-style: solid;
+            border-right-color: rgb(0, 0, 0);" bgcolor="#E6E6E6" align="left">C++, int is signed by default.</td>
+        </tr>
+        <tr>
+          <td style="border-left-width: 1px; border-left-style: solid;
+            border-left-color: rgb(0, 0, 0);" height="17" bgcolor="#E6E6E6" align="left">signed char</td>
+          <td bgcolor="#E6E6E6" align="left">unsigned char</td>
+          <td style="border-right-width: 1px; border-right-style: solid;
+            border-right-color: rgb(0, 0, 0);" bgcolor="#E6E6E6" align="left">C++, char may be signed or unsigned.</td>
+        </tr>
+        <tr>
+          <td style="border-left-width: 1px; border-left-style: solid;
+            border-left-color: rgb(0, 0, 0);" height="17" align="left">movsxd</td>
+          <td align="left">movzxd</td>
+          <td style="border-right-width: 1px; border-right-style: solid;
+            border-right-color: rgb(0, 0, 0);" align="left">Assembly,
+            sign extend or zero extend to change register sizes.</td>
+        </tr>
+        <tr>
+          <td style="border-left-width: 1px; border-left-style: solid;
+            border-left-color: rgb(0, 0, 0);" height="17" align="left">jo</td>
+          <td align="left">jc</td>
+          <td style="border-right-width: 1px; border-right-style: solid;
+            border-right-color: rgb(0, 0, 0);" align="left">Assembly, <b>o</b>verflow
+
+
+            is calculated for signed values, <b>c</b>arry for unsigned
+            values.</td>
+        </tr>
+        <tr>
+          <td style="border-left-width: 1px; border-left-style: solid;
+            border-left-color: rgb(0, 0, 0);" height="17" bgcolor="#E6E6E6" align="left">jg</td>
+          <td bgcolor="#E6E6E6" align="left">ja</td>
+          <td style="border-right-width: 1px; border-right-style: solid;
+            border-right-color: rgb(0, 0, 0);" bgcolor="#E6E6E6" align="left">Assembly, jump <b>g</b>reater is signed,
+            jump <b>a</b>bove is unsigned.</td>
+        </tr>
+        <tr>
+          <td style="border-left-width: 1px; border-left-style: solid;
+            border-left-color: rgb(0, 0, 0);" height="17" bgcolor="#E6E6E6" align="left">jl</td>
+          <td bgcolor="#E6E6E6" align="left">jb</td>
+          <td style="border-right-width: 1px; border-right-style: solid;
+            border-right-color: rgb(0, 0, 0);" bgcolor="#E6E6E6" align="left">Assembly, jump <b>l</b>ess signed, jump <b>b</b>elow
+
+
+
+            unsigned.</td>
+        </tr>
+        <tr>
+          <td style="border-bottom-width: 1px; border-bottom-style:
+            solid; border-bottom-color: rgb(0, 0, 0); border-left-width:
+            1px; border-left-style: solid; border-left-color: rgb(0, 0,
+            0);" height="17" align="left">imul</td>
+          <td style="border-bottom-width: 1px; border-bottom-style:
+            solid; border-bottom-color: rgb(0, 0, 0);" align="left">mul</td>
+          <td style="border-bottom-width: 1px; border-bottom-style:
+            solid; border-bottom-color: rgb(0, 0, 0);
+            border-right-width: 1px; border-right-style: solid;
+            border-right-color: rgb(0, 0, 0);" align="left">Assembly,
+            imul is signed (and more modern), mul is for unsigned (and
+            ancient and horrible!). idiv/div work similarly.</td>
+        </tr>
+      </tbody>
+    </table>
+    <span style="font-size: 10px;"> </span></body></html>

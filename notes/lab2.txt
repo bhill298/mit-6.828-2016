@@ -1,0 +1,40 @@
+https://pdos.csail.mit.edu/6.828/2016/labs/lab2/
+./grade-lab2 to check things; the usual make qemu to launch, make qemu-gdb to debug
+
+Part 1: Physical Page Management
+boot_alloc - done
+mem_init - done
+page_init - done
+page_alloc - done
+page_free - done
+check_page_alloc() succeeded
+
+Part 2: Virtual Memory
+JOS uses the following convention for memory addresses
+T* Virtual
+uintptr_t (int type, can deref if casted to pointer) Virtual
+physaddr_t (int type, don't deref) Physical
+
+pgdir_walk - done
+boot_map_region - done
+page_lookup - done
+page_remove - done
+page_insert - done
+check_page() succeeded
+
+Part 3: Kernel Address Space
+
+any write to external memory after kernel will fail (before changing the cr3 to the new page directory) because only a small range of addresses are mapped after entry
+mem_init() after check_page() call - done
+check_kern_pgdir() succeed
+check_page_installed_pgdir() succeed
+
+./grade-lab2 succeeds with 70/70
+
+Questions:
+2. (skipped)
+3. We have placed the kernel and user environment in the same address space. Why will user programs not be able to read or write the kernel's memory? What specific mechanisms protect the kernel memory?
+Pages belonging to the kernel are marked as kernel pages, and they cannot be accessed unless you have the proper permissions in the CS register. This can only be changed during a syscall which enters the kernel, so users can't bypass it.
+4. What is the maximum amount of physical memory that this operating system can support? Why? KERNBASE is the base of all physical memory. It starts at 0xf0000000. That 0x10000000 of space yields 256 MB.
+5 (skipped)
+6. (skipped)

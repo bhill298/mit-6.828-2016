@@ -1,0 +1,6 @@
+I think I got it working, see commit. Didn't do the challenge to handle re-entrant calls or save user registers.
+Did kind of check that the address range is valid, but didn't test if the check was any good.
+Also had to edit the alarmtest program to run for longer since my CPU was too fast. It exited instantly with the given example.
+Sleeping doesn't work without some extra work, since sleeping means the user process never executes and never gets its timer checked.
+
+See commit ff8e8c

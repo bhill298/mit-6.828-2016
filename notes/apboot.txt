@@ -1,0 +1,42 @@
+BSP = bootstrap processor (starting core)
+AP = application processor (other cores)
+LAPIC = Local (to a given core) Advanced Programmable Interrupt Controller
+
+The kernel (BSP) is entered from the bootloader in i386_init with the bootstrap page tables / gdt in 32-bit protected mode. We have to first zero out our BSS section.
+After initting various structures, the BSP calls mp_init then lapic_init to set up various structures.
+
+mp_init sets up various structures by reading the MP configuration table (from the MultiProcessor specification standard). If it fails, we fall back to running on 1 CPU.
+It also uses I/O instructions to, if needed, switch to getting interrupts from the LAPIC instead of the PIC. (via the IMCR (Input Multiplexed Signal Configuration Register) register).
+
+lapic_init maps the lapic mmio page into memory, who's physical address comes from mp_init. We send messages to the lapic from now through the mmio region with lapicw.
+We first enable it and set the spurious IRQ vector to IRQ_SPURIOUS (these are needed if the PIC tells a CPU an interrupt has arrived, the CPU acknowledges, then the device de-asserts before the LAPIC can respond; the LAPIC still needs to send something so it sends a spurious interrupt).
+We then set up timer interrupts and mask some types of interrupts we don't care about. Then we set the error interrupt to IRQ_ERROR.
+Then we clear the status register and any interrupts that have already fired before setting up the LAPIC.
+We then broadcast to LAPICs to init to level triggered (?) and wait for the message to be delivered.
+Then finally enable the LAPIC. Note that interrupts are still masked, since they are masked during boot.
+The cpu-wide(?) 8259A interrupt controllers are also initted in pic_init.
+Now, we acquire the kernel lock, then call boot_aps
+
+boot_aps starts each AP at MPENTRY_PADDR = 0x7000; the code isn't actually loaded at this address, but addr references are remapped with the macro MPBOOTPHYS.
+The code is also copied into the kernel addr pointing at the physical addr at the top of boot_aps. The start/end is defined by the symbols defined in mpentry.S mpentry_start/mpentry_end.
+Then, for ncpus in the CpuInfo cpus structure (both set in mp_init), we set up the mpentry_kstack global for that cpus stack (which it will move into its esp) then send the signal via lapic_startap to start at PADDR 0x7000.
+lapic_startap sends various lapicw commands to start the cpu via the documented "universal startup algorithm" and also initialize a cmos shutdown code / warm reset vector.
+The AP begins execution in mpentry.S. Then we wait for it to set its cpu_status to CPU_STARTED (initially CPU_UNUSED) in a loop and then start with the next one.
+
+mpentry.S basically does the same kind of things as boot.S. It sets all the segment registers to a bootstrap gdt, loads the gdt, enables protected mode, then jumps to protected mode code by setting the code segment.
+Then it resets all the segment registers to point to the newly loaded data segments and sets up the entry_pgdir bootstrap page tables (we're still at a low eip at the boot physical address).
+Then we turn on paging and move mpentry_kstack to esp (we didn't use the stack before this point) and set the ebp to 0. Now we (indirectly) call mp_main (since it's very far away address-wise). Now we're at a proper kernel virtual address (high eip).
+mp_main loads the kern_pgdir, calls lapic_init for our local lapic (doing the same steps as on the BSP).
+We call the percpu portions of env_init and trap_init (we called env_init and trap_init directly in i386_init on the BSP).
+env_init_precpu loads the proper kernel GDT and segment descriptors for user and kernel. trap_init_percpu sets up its TSS and TSS selector, then loads the IDT register (the idt itself is already initialized in memory).
+Now, we atomically via a lock xchg instruction set our cpu structure status to CPU_STARTED. Then the AP attempts to lock the kernel (each will stall and wait their turn), then once it does, run the scheduler.
+
+Meanwhile, recall above we're looping on each AP while holding the kernel lock. Once each has started, boot_aps returns back to i386_init, where we set up the runnable user environments then call sched_yield.
+After sched_yield goes to userspace code in the BSP and releases the kernel lock, it will allow the APs to do the same in turn.
+If there's nothing to run, each CPU will take its turn in sched_halt waiting for interrupts.
+
+
+GDT/TSS: We add task state segment (TSS) descriptors for each CPU to the end of the GDT, so that each CPU gets the right percpu kernel stack on trap to the kernel. See this getting set up in trap_init_percpu in kern/trap.call
+We set up each cpu's GDT entry, then load the segment selector (each of which is different, based on CPU index) with the ltr instruction.
+In the GDT entry, we pass the 32-bit pointer to the cpu task state structure as the base along with its size -1 (see below) as the limit, with TSS as the type. sd_s is set to type system also. The structure stores the stack selector (same for each CPU) and the stack pointer (different for each CPU).
+The I/O Permission Bit Map (iomb, for per-port I/O permissions) for the task state structure is set to disable the iomb, so we can only use the TSS for stack switching only. This is done by setting it to sizeof(struct Taskstate), which is 1 greater than the limit for this segment we set (sizeof(struct Taskstate) -1), so the CPU disables it.

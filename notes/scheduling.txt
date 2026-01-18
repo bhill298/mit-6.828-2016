@@ -1,0 +1,7 @@
+Once each CPU has started, it calls sched_yield, form which it goes into an effective infinite scheduling / handling interrupts loop as follows.
+
+sched_yield will look for an env to run
+if one is found, it calls env_run on it then loads its cr3 (address space) and moves its trapframe onto the stack, loads its registers then irets.
+iret pops eip, code segment, eflags, stack, and stack segment off the stack, notably also restoring interrupts based on the contents of eflags. The code segment changes the CPL to 3=usermode as well (lower 2 bits).
+if there's nothing to run, it calls sched_halt, which halts (hlt instr; also looping with a jmp and label) the CPU until it receives an interrupts. (it also drops into the kernel monitor for debugging)
+It also sets its state to CPU_HALTED, releases the kernel lock, enables interrupts, then resets the stack pointer and base pointers (ebp=0, esp=stack base=ts_esp0).

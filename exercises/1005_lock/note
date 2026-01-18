@@ -1,0 +1,12 @@
+Why are there missing keys with 2 or more threads?
+Because the linked list at each entry can get messed up. Each thread gets the
+current head of the list, allocates a new entry, sets its next pointer to the
+current head of the list, then sets the new entry as the new head of the list.
+If two threads are working on the same entry at once, both can get the same
+head as the previous head, then whichever one finishes the insert second wins
+and gets its new entry in the list as the new head. The first thread has its
+entry overwritten. Thus an expected entry in the list is lost.
+By inserting a lock around the insert, that prevents this race condition. Only
+one thread can modify each entry at a time. You can achieve maximum parallelism
+by having a lock for each entry rather than the whole table. There is no race
+condition when reading the table, so no lock is needed there.

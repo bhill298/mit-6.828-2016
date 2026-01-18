@@ -1,0 +1,66 @@
+# show how ports are forwarded
+make which-ports
+# start qemu first, the nc to connect through it to JOS
+make nc-7
+make nc-80
+# hex/ASCII dump of captured packets (alternatively can use wireshark)
+tcpdump -XXnr qemu.pcap
+The chip we are targeting is the 82540EM or E1000
+
+# run qemu with E1000_DEBUG (tx,txerr,rx,rxerr,rxfilter,unknown,eeprom,interrupt)
+make E1000_DEBUG=tx,txerr ...
+# run with network server environment disabled
+make INIT_FLAGS=-DTEST_NO_NS ...
+# src of e1000 in qemu: hw/net/e1000.c header: hw/net/e1000_regs.h
+
+we are using lwIP, an open source TCP/IP protocol suite and network stack. It implements a BSD socket interface and has a packet input port and output port.
+
+https://pdos.csail.mit.edu/6.828/2016/readings/hardware/8254x_GBe_SDM.pdf
+ch 2 - device overview and interface diagrams, DMA and Ethernet addressing nad byte order, interrupts, hardware acceleration (checksum offloading, etc.)
+ch 3 - rx/tx and descriptor ring and queue, TCP segmentation, transmit checksum offloading
+ch 4.1 (not subsections) - PCI configuration registers
+BARs listed in Table 4-2. Base Address Registers
+ch 13 (reference) - programmer-visible registers (PCI and others)
+ch 14 - Initializations and reset, what to do and how to configure at power up
+
+set up pci device:
+- set up pci_attach_vendor array to include vendor, ID, attach function
+- call attach function (see pci_bridge_attach)
+- pci_func_enable to enable device and fill in struct: fill in reg_base, reg_size, irq_line (negotiate address, data, interrupt lines)
+
+pci_func_enable sends the command to enable io, mem, master to the PCI device at the selected bus:dev.fn, then sets up the BAR regions and saves them to f->reg_base and f->reg_size (reads to get base address, writes all 1s and reads back to get size, writes old value to reset the original -- note we could change it if we wanted to)
+
+Ex5:
+- 14.5 insns set up card to transmit
+- The precise structure of the queue is described in section 3.4 and the structure of the descriptors is described in section 3.3.3.
+- We won't be using the TCP offload features of the E1000, so you can focus on the "legacy transmit descriptor format."
+- TDLEN must be 128-byte aligned and each transmit descriptor is 16 bytes (array must be multiple of 8, but don't use more than 64 for tests)
+- TCTL.COLD, assume full duplex
+- for TIPG ignore table in 14.5, use default values in table 13-77 in section 13.4.34
+- The maximum size of an Ethernet packet is 1518 bytes, bounding how big packet buffers need to be
+
+transmit: add to tail, as ethernet processes, move head; head/tail are an index into the transmit descriptor array, not a byte offset; head register is unreliable, but set RS and check DD bit (if DD set, we can recycle it)
+
+Q? How did you structure your transmit implementation? In particular, what do you do if the transmit ring is full? 
+I return -1 in the syscall if the transmit ring is full, which I define as the next one in the queue that we want to use has status.dd == 0. I also initially set all these bits to 1 so I can mark all them as "free".
+I allocate the max allowed by the grader descriptor count of 64 to try to avoid it getting full, with a pre-allocated buffer for each (I fit two on a page, one each having the max unfragmented ethernet packet length of 1518 (1500 bytes data, 18 byte overhead)
+If the ring is full, we simply loop trying again repeatedly (yielding before trying again). If something is using the ipc library ipc_send, it will just block and keep trying until we're ready to receive again.
+I thought about adding a mechanism where we'd return to the caller that the buffer is full and try again by passing the value back through ipc, but that would require some extra work on the part of the caller to wait with ipc_recv until it gets a response, which I didn't feel like implementing.
+
+assume cache line size is 64 bytes
+
+3.2 packet reception
+- you set filter modes to determine what packets to receive. By default, only good packets are forwarded (those without errors), RCTL can be configured to ignore this
+- RCTL.BSIZE and RCTL.BSEX control receive buffer size (256B -> 16384B, doubling each time by a power of two). Should allocate receive buffers on cache line boundaries.
+- receive descriptor is described in 3.2.3; it is 16 bytes
+- 3.2.8 receive interrupts, 3.2.9 checksum offloading
+- receive descriptors are written out in batches: RXDCTL.WTHRESH desciptors have been used (set threshold hid), RDTR or RADV timer expiration prior to initiating an interrupt, RDTR.FPD (explicit flush by writing the timer register with the high order bit set). All accumulated descriptors are written back; it is recommended that RXDCTL.WTHRESH is a multiple of the CPU cache line.
+- hardware writes back descriptors with a null address with the DD bit set in the status byte, all other bits unchanged, and no data written (can be used to cause early descriptor flush as above)
+- 3-2 shows the circular receive descriptor ring. Hardware writes packets and increments the head pointer. The ring is empty (out of free descriptors) when head = tail and thus the card will drop future packets. Hardware will not write packets until the tail is advanced. Any descriptor with a nonzero status byte has been processed by hardware and is ready to be handled by software (can zero out status byte to make ready for reuse). Software should not touch descriptors between head and tail, but can modify any others. Relevant registers: (see section 3.2.6). DD and EOP are set in status if the card copied packet data into the buffer; if one packet took multiple descriptors, EOP will only be set for the last, but DD will be set for all (disable "long packets" AKA jumbo frames to drop these instead).
+- The receive queue is "full" when all buffers are empty (that is when everything is available to be used).
+Receive init instructions are in section 14.4
+
+Q? How did you structure your receive implementation? In particular, what do you do if the receive queue is empty and a user environment requests the next incoming packet?
+I'm too lazy to set up the interrupts. So we just poll on a thread until there is data available on a receive call (yielding after each call) similar to the send case.
+I handle synchonization similar to recv. If the receive buffer is empty, we just keep trying, yielding each time until there's a packet.
+I also check that the network server is ready to receive a new packet before overwriting the shared nsipcbuf page. This ensures it has already processed the previous packet and is ready to receive a new one.

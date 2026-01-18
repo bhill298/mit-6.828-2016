@@ -1,0 +1,174 @@
+diff --git a/Makefile b/Makefile
+index 904d881..078d78d 100644
+--- a/Makefile
++++ b/Makefile
+@@ -170,6 +170,7 @@ mkfs: mkfs.c fs.h
+ .PRECIOUS: %.o
+ 
+ UPROGS=\
++	_big\
+ 	_cat\
+ 	_echo\
+ 	_forktest\
+@@ -224,8 +225,9 @@ QEMUGDB = $(shell if $(QEMU) -help | grep -q '^-gdb'; \
+ 	then echo "-gdb tcp::$(GDBPORT)"; \
+ 	else echo "-s -p $(GDBPORT)"; fi)
+ ifndef CPUS
+-CPUS := 2
++CPUS := 1
+ endif
++QEMUEXTRA = -snapshot
+ QEMUOPTS = -drive file=fs.img,index=1,media=disk,format=raw -drive file=xv6.img,index=0,media=disk,format=raw -smp $(CPUS) -m 512 $(QEMUEXTRA)
+ 
+ qemu: fs.img xv6.img
+@@ -255,7 +257,7 @@ qemu-nox-gdb: fs.img xv6.img .gdbinit
+ # check in that version.
+ 
+ EXTRA=\
+-	mkfs.c ulib.c user.h cat.c echo.c forktest.c grep.c kill.c\
++	mkfs.c ulib.c user.h big.c cat.c echo.c forktest.c grep.c kill.c\
+ 	ln.c ls.c mkdir.c rm.c stressfs.c usertests.c wc.c zombie.c\
+ 	printf.c umalloc.c\
+ 	README dot-bochsrc *.pl toc.* runoff runoff1 runoff.list\
+diff --git a/big.c b/big.c
+new file mode 100644
+index 0000000..cecf1a0
+--- /dev/null
++++ b/big.c
+@@ -0,0 +1,53 @@
++#include "types.h"
++#include "stat.h"
++#include "user.h"
++#include "fcntl.h"
++
++int
++main()
++{
++  char buf[512];
++  int fd, i, sectors;
++
++  fd = open("big.file", O_CREATE | O_WRONLY);
++  if(fd < 0){
++    printf(2, "big: cannot open big.file for writing\n");
++    exit();
++  }
++
++  sectors = 0;
++  while(1){
++    *(int*)buf = sectors;
++    int cc = write(fd, buf, sizeof(buf));
++    if(cc <= 0)
++      break;
++    sectors++;
++	if (sectors % 100 == 0)
++		printf(2, ".");
++  }
++
++  printf(1, "\nwrote %d sectors\n", sectors);
++
++  close(fd);
++  fd = open("big.file", O_RDONLY);
++  if(fd < 0){
++    printf(2, "big: cannot re-open big.file for reading\n");
++    exit();
++  }
++  for(i = 0; i < sectors; i++){
++    int cc = read(fd, buf, sizeof(buf));
++    if(cc <= 0){
++      printf(2, "big: read error at sector %d\n", i);
++      exit();
++    }
++    if(*(int*)buf != i){
++      printf(2, "big: read the wrong data (%d) for sector %d\n",
++             *(int*)buf, i);
++      exit();
++    }
++  }
++
++  printf(1, "done; ok\n"); 
++
++  exit();
++}
+diff --git a/file.h b/file.h
+index 0990c82..eeb87cf 100644
+--- a/file.h
++++ b/file.h
+@@ -22,7 +22,7 @@ struct inode {
+   short minor;
+   short nlink;
+   uint size;
+-  uint addrs[NDIRECT+1];
++  uint addrs[NDIRECT+2];
+ };
+ 
+ // table mapping major device number to
+diff --git a/fs.c b/fs.c
+index f77275f..b5887e9 100644
+--- a/fs.c
++++ b/fs.c
+@@ -395,6 +395,29 @@ bmap(struct inode *ip, uint bn)
+     brelse(bp);
+     return addr;
+   }
++  else {
++    bn -= NINDIRECT;
++    uint bn1 = bn / NINDIRECT;
++    uint bn2 = bn - (bn1 * NINDIRECT);
++    // Load indirect block, allocating if necessary.
++    if((addr = ip->addrs[NDIRECT + 1]) == 0)
++      ip->addrs[NDIRECT + 1] = addr = balloc(ip->dev);
++    bp = bread(ip->dev, addr);
++    a = (uint*)bp->data;
++    if((addr = a[bn1]) == 0){
++      a[bn1] = addr = balloc(ip->dev);
++      log_write(bp);
++    }
++    brelse(bp);
++    bp = bread(ip->dev, addr);
++    a = (uint*)bp->data;
++    if((addr = a[bn2]) == 0){
++      a[bn2] = addr = balloc(ip->dev);
++      log_write(bp);
++    }
++    brelse(bp);
++    return addr;
++  }
+ 
+   panic("bmap: out of range");
+ }
+diff --git a/fs.h b/fs.h
+index 3214f1d..2f82cd5 100644
+--- a/fs.h
++++ b/fs.h
+@@ -21,9 +21,9 @@ struct superblock {
+   uint bmapstart;    // Block number of first free map block
+ };
+ 
+-#define NDIRECT 12
++#define NDIRECT 11
+ #define NINDIRECT (BSIZE / sizeof(uint))
+-#define MAXFILE (NDIRECT + NINDIRECT)
++#define MAXFILE (NDIRECT + NINDIRECT + (NINDIRECT * NINDIRECT))
+ 
+ // On-disk inode structure
+ struct dinode {
+@@ -32,7 +32,7 @@ struct dinode {
+   short minor;          // Minor device number (T_DEV only)
+   short nlink;          // Number of links to inode in file system
+   uint size;            // Size of file (bytes)
+-  uint addrs[NDIRECT+1];   // Data block addresses
++  uint addrs[NDIRECT+2];   // Data block addresses
+ };
+ 
+ // Inodes per block.
+diff --git a/param.h b/param.h
+index a7e90ef..fe38bfb 100644
+--- a/param.h
++++ b/param.h
+@@ -10,5 +10,5 @@
+ #define MAXOPBLOCKS  10  // max # of blocks any FS op writes
+ #define LOGSIZE      (MAXOPBLOCKS*3)  // max data blocks in on-disk log
+ #define NBUF         (MAXOPBLOCKS*3)  // size of disk block cache
+-#define FSSIZE       1000  // size of file system in blocks
++#define FSSIZE       20000  // size of file system in blocks
+ 

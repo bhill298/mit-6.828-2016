@@ -1,0 +1,5 @@
+CPUS=1 make qemu-nox
+$ uthread
+
+works
+

@@ -1,0 +1,12 @@
+The kernel uses one big kernel lock for simplicity that ensures only one core can execute in it at a time to ensure mutual exclusion of its data structures.
+Whenever the kernel enters from userspace, it locks the lock, then it unlocks it when it switches back to userspace.
+The locks are lock_kernel and unlock_kernel; a cpu will block in a spinlock (using the "pause" instruction hint for performance) until lock_kernel unlocks (see spinlock.c)
+
+the kernel is locked:
+- before beginning to wake up non-boot cpus
+- after non-boot AP initialization before entering scheduler (will block)
+- after a trap from usermode OR after a trap from a halted CPU in sched_halt (where a CPU will also re-enable interrupts)
+
+the kernel is unlocked:
+- just before halting in sched_halt
+- just before going into usermode with env_pop_tf in env_run

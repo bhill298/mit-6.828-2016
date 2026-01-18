@@ -1,0 +1,5 @@
+For QEMU: you can toggle between the QEMU monitor and back to the guest terminal with CTRL+a+c. help lists commands
+	info pg - page tables
+        x/fmt addr - dump virtual memory (can also be done in gdb)
+	xp/fmt addr - dump physical memory
+Can force kill qemu with: `pkill -f "/path/to/qemu-system-i386"`

@@ -1,0 +1,105 @@
+https://pdos.csail.mit.edu/6.828/2016/labs/lab4/
+./grade-lab4
+
+Exerciese 1:
+mmio_map_region done (untested)
+
+Exercise 2:
+page_init done (untested)
+check_page_free_list succeeds
+check_kern_pgdir fails as expected
+Question:
+Compare kern/mpentry.S side by side with boot/boot.S. Bearing in mind that kern/mpentry.S is compiled and linked to run above KERNBASE just like everything else in the kernel, what is the purpose of macro MPBOOTPHYS? Why is it necessary in kern/mpentry.S but not in boot/boot.S? In other words, what could go wrong if it were omitted in kern/mpentry.S? 
+The BIOS loads the MBR (start) of our disk image at physical address 0x7c00, which is where boot.S starts. You can see from boot/Makefrag that the symbol start in boot.S is to the text section at address 0x7c00. This gets loaded in the boot sector of the kernel boot image.
+As a result, in boot.S, all addresses can be used directly since the link address matches the run address. Everything else in the kern/ directory (including entry.S and mpentry.S) is linked at high kernel addresses. Therefore, to get physical addresses, we need these macros. If this were omitted, the system would crash since the addresses would be wrong.
+Note that we use RELOC to get the physical address for other kernel addresses, but use MPBOOTPHYS for the ones in mpentry.S. This is because mpentry.S is not linked relative to its actual run address of MPENTRY_PADDR=0x7000. This is only #defined in the source.
+
+Exercise 3:
+Done: check_kern_pgdir passes
+now panics later faulting in address 0
+
+Exercise 4:
+trap_init_precpu
+remove ts
+
+Currently crashing on cpunum()
+Also, do we wanna use percpu_kstacks[i] + KSTKSIZE?
+See SMP: CPU X starting yes
+page faults soon after, unsure if this is expected
+crashes in sched_yield -> sched_halt -> unlock_kernel -> spin_unlock in the DEBUG_SPINLOCK code on the cprintf call: lk->cpu is NULL
+I think it's beacuse we're trying to unlock the kernel having never previously locked it
+
+Exercise 5:
+locks added (but untested)
+panics currently, probably expected
+Question:
+It seems that using the big kernel lock guarantees that only one CPU can run the kernel code at a time. Why do we still need separate kernel stacks for each CPU? Describe a scenario in which using a shared kernel stack will go wrong, even with the protection of the big kernel lock.
+When a CPU traps into the kernel, it immediately starts executing on its stack from the TSS segment. Even if the very first thing we do is try to acquire the lock, if the compiler decides to push anything on the stack for any reason (e.g. a ret addr from the call), then we will modify whatever contents were there for whatever CPU is currently executing. Additionally, at minimum the trap frame is pushed at the call to trap in trapentry, so these will overwrite each other.
+
+Exercise 6:
+Locking is broken: lock is not being released so kernel_lock panics when it is relocking in trap from usermode
+i386_init locks
+env_run unlocks
+trap locks
+trap locks again, then fails
+works if I remove the second lock in trap... need to figure out what's going on
+issue: syscalls needed to be env_run not env_pop_tf to release the lock, otherwise it's held even after the syscall returns to usermode
+
+Questions:
+In your implementation of env_run() you should have called lcr3(). Before and after the call to lcr3(), your code makes references (at least it should) to the variable e, the argument to env_run. Upon loading the %cr3 register, the addressing context used by the MMU is instantly changed. But a virtual address (namely e) has meaning relative to a given address context--the address context specifies the physical address to which the virtual address maps. Why can the pointer e be dereferenced both before and after the addressing switch?
+Since we map the kernel into the user's virtual address space, the virtual address is still valid. We don't return back to usermode until the iret, so we're still in ring 0 and thus able to access the kernel side of the address space. e resides on the kernel stack at that point in time.
+
+Whenever the kernel switches from one environment to another, it must ensure the old environment's registers are saved so they can be restored properly later. Why? Where does this happen?
+They are restored in env_pop_tf and saved in trapentry.S on the stack, then assigned to the env struct in trap().
+This is so that when execution is resumed, the entire execution state can continue where the user program left off as if nothing happened.
+
+Exercise 7:
+done, times out but grader says 5/5 for part A and make run-dumbfork output seems correct
+
+Exercise 8,9,10,11:
+Stuff works as described
+Make sure you understand why user/faultalloc and user/faultallocbad behave differently:
+faultalloc runs successfully, showing where faults occured
+faultallocbad triggers an invalid memory assertion and exits
+faultallocbad fails in kernel (invalid pointer sent to syscall sys_cputs), so user_mem_assert triggers and the env is killed. The callback never triggers.
+faultalloc passes a bad pointer to cprintf, which first derefs in userspace, so its handler gets called. The fault handler allocates the memory then copies a string to it.
+Also, the second call hits twice since it's on the edge of a page boundary, so two pages get allocated for that one printf call. The second one happens in the handler itself, since the snprintf fails.
+
+Exercise 12:
+NOTE: the page at https://pdos.csail.mit.edu/6.828/2016/labs/lab4/uvpt.html talks about use the self-ref mapping trick at offset 0x3BD
+These are defined in inc/memlayout.h in uvpt and uvpd (both are set in lib/entry.S: uvpt=UVPT and uvpd=(UVPT + (UVPT >> 10)); note that 0x3bd<<22 == 0xef400000
+UVPT=0xef400000
+recursive entry is entered as: kern_pgdir[PDX(UVPT)] = PADDR(kern_pgdir) | PTE_U | PTE_P; (readonly by both kernel and user) // PDX(UVPT) = 0x3bd; which is just the value of the top 10 bits
+Also, remember we map physical addresses at UPAGES boot_map_region(kern_pgdir, UPAGES, sizeof(*pages) * npages, PADDR(pages), PTE_U);
+uvpt[n] gives the PTE for page number N // uvpt[PGNUM(addr)]; size is 1024 * 1024
+uvpd[n] gives the PDE for PDE N // uvpd[PDX(addr)]; size is 1024
+in lib/fork.c:
+fork
+duppage
+pgfault
+
+Test make run-forktree: failing (page fault: addr 0) the first call to fork crashes and never returns in the child (but seems to in the parent); crashing on the ret due to bad stack? esp=0?
+add-symbol-file obj/user/forktree
+break fork.c:144
+The return address is null on the stack... meaning the stack didn't get copied over properly?
+Works, stack check for UXSTACKTOP also excluded actual stack, thus it didn't get copy and that page was nulled; the return crashed since it was NULL
+
+Exercise 13:
+Currently, in both boot.S and mpentry.S, we disabled interrupts in EFLAGS (cli) and never re-enabled them. they can be enabled with asm voltatile("sti")
+Interrupts are defined to start in the IDT (trap number) at IRQ offset IRQ_OFFSET=32 in pic_init via in/out instrcutions to the interrupts controller. There are 15 total entries. The main one of interest is the clock interrupt, IRQ 0.
+The convention we use to make things easy for us is that external interrupts are always disabled (masked) in kernel, enabled in userspace.
+
+Exercise 14:
+The scheduler was broken so I had to fix it. Replaced with a cleaner do while loop.
+make works, giving the expected 65/80. Running with CPUS=2 or more also seems to work.
+
+Exercise 15:
+sys_ipc_recv done(?)
+sys_ipc_try_send done(?)
+ipc_recv
+ipc_send
+
+make run-pingpong
+make run-primes
+make grade
+works

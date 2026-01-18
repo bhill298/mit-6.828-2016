@@ -1,0 +1,27 @@
+xv6 is the example kernel used for this class, based on Dennis Ritchie and Ken Thompson's Unix Version 6. xv6 is for x86 and implemented in ANSI C.
+xv6 implements a subset of the system calls present in Unix. the full list can be read in the book on page 8.
+xv6 implements a shell in userspace that captures the essence of the Unix Bourne shell (which bash is based off of).
+xv6 uses the ELF file format as its executable format (discussed in ch 2 in section Code: exec p34).
+xv6 is a single-user operating system: in Unix terms, all xv6 processes run as root.
+JOS is the name of the xv6-based OS we will build in this couse
+
+File descriptors:
+Like Unix, file descriptors are integer ids that refer to files, pipes, and devices. Newly allocated file descriptors (including those created from dup) are always the lowest-numbered unused descriptor for the current process.
+	This fact is particularly useful because you can, for example, close stdin, open a file (which will get fd 0), then call exec to make the new process get the file as stdin (I/O redirection).
+Internally, file descriptors are used as an index into a per-process table (thus file descriptor ids are per-process). By convention, 0 is stdin, 1 is stdout, and 2 is stderr.
+For files, each call to read/write advances the current offset, so future calls will read/write from that offset. read/write return the number of bytes read/written. read returns 0 bytes read to signal the end of the file.
+Since fork copies its parent's program's state, it also inherits its file descriptors, so the child starts with exactly the same open files as the parent.
+While calls to exec replace the calling program's memory and code, its file table (open file descriptors) are preserved.
+File offsets in forks for open file descriptors referring to files are shared between the parent and children. File descriptors copied with the dup system call work in the same way.
+
+Pipes:
+Pipes are small kernel buffers exposed to a process as two file descriptors, one for reading and the other for writing. Writing data to one end of the pipe makes it available to read at the other, useful for IPC.
+	e.g. for cat 'filename' | echo , the output side of the left end is connected to the input side of the right (stdin for echo is replaced with the read side of the pipe, stdout for cat is replaced with the write side of the pipe)
+Reads on pipes will block until either data is written or all file descriptors referring to the write end are closed (then the read will return 0).
+
+File System:
+mknod is a system call to create special files, device files, which have no contents but that have metadata which marks it as a device file (the second and third arguments specify major/minor device numbers to uniquely identify a kernel device).
+	Later read/write calls redirect to the kernel's device implementation instead of going through the file system.
+An underlying file is called an inode (identified by a unique inode number, readable with fstat), it can have multiple names, each of which is called a link.
+	link creates a new inode to an existing file. unlink removes one. When the file's link count is zero AND no more file descriptors refer to it, the inode and its disk space are freed.
+Note that while most file system shell commands are built as userspace programs which call into the kernel with system calls, cd is built into the shell (since it MUST change the directory of the shell itself, not of the forked child process).

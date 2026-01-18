@@ -1,0 +1,75 @@
+exercise xv6-big-files
+This exercise uses the xv6-public source
+there are two relevant structures here: dinode, inode. dinode is the disk inode. inode is the in-memory version of this structure with some extra bookkeeping fields at the beginning of the struct.
+(in unix-based filesystems, an inode just describes a file object like a file or directory)
+The inode contains a list of disk block addresses allocated to store the inode's data. A logical block is relative to the file (inode), a disk block is a relative to the start of the disk.
+dinodes are stored in a block on disk. There are "direct" block references stored directly in the inode, then in the last element of the array, a pointer to another block, which contains one block worth of "indirect" block pointers.
+A logical block indexes into the direct and indirect references as if it were one contiguous array, getting the disk block from reading that array index.
+To do the exercise, change NDIRECT to 11, increase MAXFILE by NDIRECT * NDIRECT, then modify dinode and inode to have addrs[NDIRECT+2]. bmap has an extra else block that indexes into the doubly-linked indirect block at the end.
+Pretty much the same as the singly linked case with an extra fs block read. Treat it as a 2d array, read the first index, get the fs block, read the second index, get the final fs block, return that.
+Need to rebuild inodes (I think?) by deleting fs.img and forcing it to rebuld the fs after changes.
+Then `make qemu` and `$ big`.
+
+
+exercise xv6-new-log
+This exercise uses the xv6-public source
+// goal: modify contents of file[block 33]
+buf_cache = file[block 33]
+*buf_cache = // some modification
+commit() -> write_log() // write buf to log[block 3]
+...
+commit() -> install_trans() // new_buf = log[block 3], buf_cache = new_buf, write buf_cache to file[block 33]
+// turns out original modified buf_cache is going to still be in cache and won't be evicted, so we can write that directly
+// this is because, if it is modified and evicted from disk buffer cache, then it will be written back to disk
+// if we flush the contents to disk early and things crash before the log state is committed, then the change won't be reflected in the log file
+// other changes as part of the transaction may not be present on disk, and the log state won't be consistent for the system to recover
+
+Your job: modify log.c so that, when install_trans() is called from commit(), install_trans() does not perform the needless read from the log.
+To do this, add a flag to bread the dst block, then skip reading and copying the log block (it will read the dirty modified buffer from cache instead of the unwritten block from disk), and pass the flag in commit().
+
+
+
+
+Lab 5
+to restore disk images if corrupted:
+rm obj/kern/kernel.img obj/fs/fs.img && make
+
+Exercise 5:
+Failing because sys_ipc_try_send is returning an error due to src not being writable and perm requested writable
+commenting out the return error and letting it continue results in the expected tests passing for this exercise
+the call chain is fs/serv.c:serve -> lib/ipc.c:ipc_send -> sys_ipc_try_send
+the syscall then returns an error code, which then gets checked and panics in ipc_send
+serve() gets the "pg" page that is passed to ipc_send (and the perms) from serve_open, which returns an o->o_fd page; this page seems unmapped (all 0 pte)?
+The fd addrs seem to get set in fs/serv.c (starting VA addr for all fds  #define FILEVA      0xD0000000); addrs set in serve_init, then openfile_alloc calls sys_page_alloc on the actual fd va to map the page
+this is in turn called by serve_open, which is in turn called in serve() in request to a FSREQ_OPEN request, which is called by an fsipc call in lib/file.c:open
+The problem is we are sending the NULL page (addr = 0), and this causes issues because the pte is wrong, but it is still mapped somehow (this is technically valid), and since it's in the user range, it doesn't get treated as an error.
+
+Exercise 10:
+broken, last test hangs and make run-testshell fails
+> works
+< works also for a minimal example
+
+$ make run-testshell
+...
+running sh -x < testshell.sh | cat
+user panic in <unknown> at user/testshell.c:53: reading testshell.key: invalid parameter
+
+[sometimes get this error]
+kernel panic on CPU 0 at kern/pmap.c:389: page_alloc: allocating a physical page with nonzero reference count of 65534 (this is an underflow of the reference count: 0 - 2) ; uint16_t pp_ref
+
+The above runs the file "script" then comparse it to testshell.key
+This script does the following: (lorem is a file, num is a program that prints all the lines with line numbers it can take a file as an argument or get input from stdin)
+echo This is from the script
+cat lorem | num | cat
+echo These are my file descriptors
+lsfd -1
+echo This is the end of the script
+
+works:
+num lorem
+num < lorem
+
+broken:
+cat lorem | num (gives invalid reference count of 65535)
+
+page_remove would sometimes incorrectly decrement the ref count on an unmapped physical page (which would underflow from 0) because page_lookup incorrectly returned non-NULL when it gets a pte address, but one that was not present
